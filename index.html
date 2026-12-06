@@ -1,3 +1,20 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Отчёт курьера: демоверсия</title><style>:root{color-scheme:light;--bg:#edf2f2;--ink:#172e32;--muted:#355457;--brand:#0b6257;--line:#c7d7d4}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}main{max-width:860px;margin:auto;padding:clamp(28px,7vw,80px) 20px}a{color:var(--brand)}article{background:white;border:1px solid var(--line);border-radius:20px;padding:clamp(20px,5vw,45px)}h1{font-size:clamp(2rem,7vw,3.8rem);line-height:1.04;letter-spacing:-.04em;margin:.4em 0}p{max-width:63ch}small,strong.tag{color:var(--muted)}button,a.cta{display:inline-block;background:var(--brand);color:white;border:0;border-radius:10px;padding:12px 18px;font:inherit;text-decoration:none;cursor:pointer}label{display:block;font-weight:600}select{font:inherit;padding:9px;min-height:44px;max-width:100%}li{margin:7px 0}.notice{background:#e8f4ef;border-radius:10px;padding:12px 16px}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:end}footer{margin-top:24px}button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #994900;outline-offset:3px}</style><main><article><strong class="tag">ДЕМОВЕРСИЯ</strong><h1>Отчёт курьера</h1><p class="notice">Все дела, адреса и роли в примере вымышлены. Эта страница не подключена к рабочим таблицам и не сохраняет изменения.</p><div class="controls"><div><label for="scenario">Ситуация</label><select id="scenario"><option value="normal">Два суда в одну смену</option><option value="late">Выезд задержался на час</option><option value="office">В офисе остались двое</option></select></div><button id="check" type="button">Проверить маршрут</button></div><div id="result" aria-live="polite"></div><noscript>Для проверки сценариев нужен JavaScript.</noscript></article><footer><a href="https://kutorjevsky.ru/">На главную</a></footer><script>
-const scenarios={normal:{title:"Маршрут можно подтвердить",body:"09:30–10:15 · Учебный суд А, канцелярия\n12:00–12:25 · Учебный суд Б, аппарат\nНа время выезда в офисе остаются три сотрудника."},late:{title:"Во второй суд не успеть",body:"К 12:00 нельзя прибыть с учётом дороги. Сохраните выполненные остановки и перенесите вторую."},office:{title:"Маршрут нельзя подтвердить",body:"С 11:15 до 11:40 в офисе только двое. Измените время выезда или найдите замену."}};document.getElementById("check").addEventListener("click",()=>{const v=scenarios[document.getElementById("scenario").value],d=document.getElementById("result"),h=document.createElement("h2"),l=document.createElement("ul");h.textContent=v.title;for(const line of v.body.split("\n")){const i=document.createElement("li");i.textContent=line;l.append(i)}d.replaceChildren(h,l)});
-</script></main></html>
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="description" content="Вход в рабочий кабинет поручений курьера LEVEL.">
+<title>Кабинет курьера · LEVEL</title>
+<style>
+:root{color-scheme:light;--text:#142c49;--muted:#41556b;--action:#1555a1;--bg:#edf2f8;--line:#cddced}*{box-sizing:border-box}
+body{margin:0;min-block-size:100svh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:1rem/1.6 system-ui,sans-serif}
+main{width:min(100% - 2rem,39rem);margin-block:2rem;padding:clamp(1.25rem,6vw,3rem);background:#fff;border:1px solid var(--line);border-radius:1rem;box-shadow:0 12px 35px #142c4912}
+.brand{font-size:.875rem;letter-spacing:.14em;font-weight:750;margin:0 0 .6rem;color:var(--muted)}
+h1{font-size:clamp(1.9rem,8vw,3rem);line-height:1.12;letter-spacing:-.03em;margin:0 0 .85rem}
+p{margin:0 0 1.15rem}.button{display:inline-flex;align-items:center;min-height:48px;color:#fff;background:var(--action);border-radius:.5rem;text-decoration:none;padding:.55rem 1rem;font-weight:700}
+.button:hover{background:#10457e}.button:focus-visible{outline:3px solid #142c49;outline-offset:3px}.note{margin:1rem 0 0;color:var(--muted);font-size:.94rem}
+</style></head>
+<body><main><p class="brand">LEVEL CONSULTING</p><h1>Кабинет курьера</h1>
+<p>Задания, статусы и результаты в одном месте. Для входа используйте рабочий аккаунт Google, которому предоставлен доступ.</p>
+<a class="button" href="https://script.google.com/macros/s/AKfycbwEmlnqh94BXFuBlZGIkXVp5Zm4vfNvaqccGAbZVyStVGxNzxUqYT55reDdM0J0SVwZ/exec" rel="noreferrer">Войти в кабинет</a>
+<p class="note">Задания не отображаются на этой странице. После входа кабинет покажет только то, что доступно вашей роли.</p>
+</main></body></html>
