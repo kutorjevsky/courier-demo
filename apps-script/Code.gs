@@ -182,11 +182,12 @@ function createTask(user, payload) {
   if (court) {
     lookupResult = lookupRegistryContract_(user,payload.contract);
     caseItem = lookupResult.cases.find(function(c){return c.key === payload.caseKey;});
-    if (lookupResult.found === false) throw new Error('Карточка договора не найдена или недоступна.');
+    if (lookupResult.found === false) throw new Error('Договор не найден или недоступен.');
     if (lookupResult.cases.length) {
       if (!caseItem || !caseItem.agency) throw new Error('Для суда выберите карточку дела по номеру договора.');
     } else {
-      caseItem = {agency:requiredText(payload.place,'Суд или орган'),lawyer:lookupResult.lawyer,principal:lookupResult.principals,client:lookupResult.client,key:''};
+      var manualCourt=requiredText(payload.place,'Суд или орган');
+      caseItem = {agency:manualCourt,address:matchAddress_(addressRows_(sourceBook_()),'court',manualCourt).address,lawyer:lookupResult.lawyer,principal:lookupResult.principals,client:lookupResult.client,key:''};
     }
     authority = lookupResult.authority || {};
   } else {
@@ -577,7 +578,7 @@ function contractNumber_(v) {
 function compact_(v) { return String(v || '').replace(/^\s*№\s*/,'').normalize('NFKC').toUpperCase().replace(/\s+/g,''); }
 function contractKey_(v) {
   var compact=compact_(v);
-  var digits=compact.match(/^(\d+)/);
+  var digits=compact.match(/^(\d+)(?:\/П)?$/);
   return digits ? digits[1] : compact;
 }
 
@@ -647,13 +648,14 @@ function lookupFromTables_(contracts, cases, authorities, contract, user, today)
   requireCols_(cases.map, ['ID дела','ID договора','Номер договора','Номер дела','Суд']);
   requireCols_(authorities.map, ['ID доверенности','ID договора','Номер договора','Вид','Доверитель','Кому выдана','Право передоверия','Срок действия до']);
   var key=contractKey_(contract);
+  var empty={found:false, contract:key, cases:[], authority:autoAuthority_([])};
+  if (user.role!=='admin' && !user.registryName) fail_('Нет доступа к договорам: администратор должен связать аккаунт с реестром.');
   var matched=contracts.rows.filter(function(row){return contractKey_(col_(row,contracts.map,'Номер договора'))===key;});
-  if (!matched.length) return {found:false, contract:contractKey_(contract), cases:[], authority:autoAuthority_([])};
-  if (user.role!=='admin') {
-    matched=matched.filter(function(row){return represents_(col_(row,contracts.map,'Представитель'), user.surname);});
-    if (!matched.length) fail_('Нет доступа к этому договору.');
+  if (matched.length!==1) {
+    if (matched.length>1 && user.role==='admin') fail_('В реестре несколько договоров с одним номером. Нужна сверка.');
+    return empty;
   }
-  if (matched.length>1) fail_('В реестре несколько договоров с одним номером. Нужна сверка.');
+  if (user.role!=='admin' && !represents_(col_(matched[0],contracts.map,'Представитель'), user.registryName)) return empty;
   var agreement=matched[0];
   var contractId=col_(agreement,contracts.map,'ID договора');
   var number=col_(agreement,contracts.map,'Номер договора');
@@ -667,9 +669,8 @@ function lookupFromTables_(contracts, cases, authorities, contract, user, today)
   };
   var items=new Map();
   cases.rows.forEach(function(row){
-    var sameId=contractId && col_(row,cases.map,'ID договора')===contractId;
-    var sameNumber=contractKey_(col_(row,cases.map,'Номер договора'))===contractKey_(number);
-    if (!sameId && !sameNumber) return;
+    var linkedId=col_(row,cases.map,'ID договора');
+    if (linkedId ? linkedId!==contractId : contractKey_(col_(row,cases.map,'Номер договора'))!==key) return;
     if (!col_(row,cases.map,'ID дела') && !col_(row,cases.map,'Номер дела') && !col_(row,cases.map,'Суд')) return;
     var item={
       lawyer:record.lawyer, client:record.client, principal:record.principals,
@@ -698,11 +699,11 @@ function readAuthorities_(table, contractId, number, today) {
   table.rows.forEach(function(row){
     var id=col_(row,table.map,'ID доверенности');
     if (!id) return;
-    var sameId=contractId && col_(row,table.map,'ID договора')===contractId;
-    var sameNumber=contractKey_(col_(row,table.map,'Номер договора'))===contractKey_(number);
-    if (!sameId && !sameNumber) return;
+    var linkedId=col_(row,table.map,'ID договора');
+    if (linkedId ? linkedId!==contractId : contractKey_(col_(row,table.map,'Номер договора'))!==contractKey_(number)) return;
     if (rows.some(function(item){return item.authorityId===id;})) fail_('Дубли доверенности в реестре. Нужна сверка.');
     var expiry=dayKey_(col_(row,table.map,'Срок действия до'));
+    if (expiry && !validDate_(expiry)) expiry='';
     var expiredFlag=String(col_(row,table.map,expiredHeader)||'').trim().toLowerCase();
     var expired=/^(да|истекла|true|1)$/.test(expiredFlag) || Boolean(expiry && expiry<today);
     var right=String(col_(row,table.map,'Право передоверия')||'').trim();
@@ -710,6 +711,8 @@ function readAuthorities_(table, contractId, number, today) {
     var holder=col_(row,table.map,'Кому выдана');
     var issues=[];
     if (expired) issues.push('истекла');
+    else if (!expiry) issues.push('срок не установлен');
+    if (!right) issues.push('право передоверия не подтверждено');
     if (noSubstitution) issues.push('без права передоверия');
     if (holder) issues.push('кому выдана: '+holder);
     rows.push({
