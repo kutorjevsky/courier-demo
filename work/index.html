@@ -3,7 +3,83 @@
 <title>Мобильный помощник · LEVEL</title>
 <link rel="stylesheet" href="/cabinet.css">
 </head>
-<body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><h1>Мобильный помощник</h1><small id="who">Рабочий кабинет · вход через Google</small></div><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
+<body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><h1>Мобильный помощник</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
+<div id="shell" class="shell" hidden>
+<nav id="sidenav" class="sidenav" aria-label="Разделы кабинета"></nav>
+<div class="shell-main">
+<div id="view-summary" class="view" hidden>
+<h2>Сводка</h2>
+<p class="example-banner">Пример данных — не реальные задания.</p>
+<section>
+<div class="block-title"><h3>Задания на сегодня</h3><span id="countToday" class="count">0</span></div>
+<div id="listToday"></div>
+</section>
+<section>
+<div class="block-title"><h3>Задания на завтра</h3><span id="countTomorrow" class="count">0</span></div>
+<div id="listTomorrow"></div>
+</section>
+<section>
+<div class="block-title"><h3>Новые поручения за 24 часа</h3><span id="countNew" class="count">0</span></div>
+<div id="listNew"></div>
+</section>
+<section>
+<h3>Журнал заданий</h3>
+<p class="lead">Полный список с фильтрами по срочности, месту, категории, статусу и представителю.</p>
+<button type="button" id="openJournal" class="primary">Журнал заданий</button>
+</section>
+</div>
+<div id="view-mine" class="view" hidden>
+<h2>Мои задания</h2>
+<p class="example-banner">Пример данных — не реальные задания.</p>
+<div id="mineScopeWrap"></div>
+<div id="mineList"></div>
+</div>
+<div id="view-registry" class="view" hidden>
+<h2>Реестр заданий</h2>
+<p class="lead">Все задания. У администратора фильтры открыты ниже. Представитель переключает, чьи задания смотреть.</p>
+<p class="example-banner">Пример данных — не реальные задания.</p>
+<div id="filterBlock">
+<h3>Фильтры</h3>
+<div id="adminFilters" class="filters"></div>
+</div>
+<div id="registryScopeWrap"></div>
+<div id="registryList"></div>
+<div id="liveJournal" hidden>
+<h2>Журнал поручений</h2>
+<p class="lead">Ниже список из уже существующего запроса после входа. Нового адреса сервера нет.</p>
+</div>
+</div>
+<div id="view-create" class="view" hidden>
+<h2>Создать задание</h2>
+<p class="lead">Прежняя форма. После входа сохранение идёт в тот же сервис, что и раньше.</p>
+</div>
+<div id="view-distribute" class="view" hidden>
+<h2>Распределение на день</h2>
+<p class="example-banner">Пример данных — не реальные задания. Утверждение остаётся в этом окне браузера и на сервер не отправляется.</p>
+<label class="date-field">Дата<input id="distributeDate" type="date"></label>
+<div class="day-columns">
+<section>
+<div class="block-title"><h3>Не назначены</h3><span id="countOpen" class="count">0</span></div>
+<div id="listOpen"></div>
+</section>
+<section>
+<div class="block-title"><h3>Назначены</h3><span id="countAssigned" class="count">0</span></div>
+<div id="listAssigned"></div>
+</section>
+</div>
+<button type="button" id="approveDay" class="primary">Утвердить распределение</button>
+<p id="distributeNote" class="lead"></p>
+</div>
+<div id="view-refs" class="view" hidden>
+<h2>Справочники</h2>
+<p class="example-banner">Раздел не подключён. Запросов к серверу нет, записей здесь нет.</p>
+</div>
+<div id="view-users" class="view" hidden>
+<h2>Пользователи</h2>
+<p class="example-banner">Раздел не подключён. Учётных записей здесь нет, запросов к серверу нет.</p>
+</div>
+</div>
+</div>
 <main><p id="banner" role="status" aria-live="polite"></p>
 <section id="signIn" class="signin-card"><p class="brand">LEVEL</p><h2>Мобильный помощник</h2><p class="subtitle">Выберите рабочий аккаунт Google, которому предоставлен доступ.</p><button id="submitLogin" type="button" class="primary" disabled>Войти через Google</button><p id="loginStatus" role="status" aria-live="polite"></p></section>
 <section id="editor" hidden><div class="row"><h2 class="grow" id="heading">Новое поручение</h2><button id="new" class="primary" type="button" aria-controls="taskForm" aria-expanded="false" hidden>Создать задание</button></div>
@@ -42,6 +118,7 @@ function setSessionOff(){
  portalToken='';role='';tasks=[];
  reset();$('tasks').replaceChildren();$('taskArea').hidden=true;$('editor').hidden=true;$('signIn').hidden=false;$('exitAccount').hidden=true;
  $('who').textContent='Рабочий кабинет · вход через Google';setBanner('');
+ if(window.leaveCabinet)leaveCabinet();
 }
 $('exitAccount').addEventListener('click',async ev=>{
  ev.preventDefault();setSessionOff();
@@ -166,7 +243,7 @@ form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind===
 try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
 catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
 field.focus();}
-async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('taskArea').hidden=false;render();return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
+async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('editor').hidden=true;$('taskArea').hidden=true;render();if(window.enterCabinet)enterCabinet(role,false);return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
 async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
 $('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
 const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
@@ -205,5 +282,7 @@ Promise.all([
  googleProvider.setCustomParameters({prompt:'select_account'});
  $('submitLogin').disabled=false;stateText('');
 }).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
-</script></body></html>
+</script>
+<script src="/cabinet.js"></script>
+</body></html>
 
