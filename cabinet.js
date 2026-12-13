@@ -99,7 +99,7 @@
     return node('span', status || 'Без статуса', 'card-status' + kind);
   }
   function card(task, mode) {
-    const pick = mode === 'pick' && (cabinetRole === 'admin' || cabinetRole === 'rep');
+    const pick = mode === 'pick' && cabinetRole === 'admin';
     const box = node('article', null, 'task-card' + (pick ? ' is-selectable' : ''));
     if (pick) {
       const label = node('label', '', 'card-check');
@@ -411,7 +411,7 @@
     if (!bar) return;
     const count = selected.size;
     const onRoute = byId('view-route') && !byId('view-route').hidden;
-    bar.hidden = count < 1 || onRoute || (cabinetRole !== 'admin' && cabinetRole !== 'rep');
+    bar.hidden = count < 1 || onRoute || cabinetRole !== 'admin';
     byId('routeAppend').textContent = 'Добавить в маршрут (' + count + ')';
     document.body.classList.toggle('route-picking', !bar.hidden);
   }
