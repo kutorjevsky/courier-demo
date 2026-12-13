@@ -87,7 +87,7 @@
     const box = node('article', null, 'task-card');
     const chips = node('div', null, 'pills');
     if (task.category) chips.append(node('span', task.category, 'pill'));
-    chips.append(node('span', task.status || 'Без статуса', 'pill quiet'));
+    chips.append(node('span', task.status || 'Без статуса', 'card-status'));
     if (task.where) chips.append(node('span', task.where, 'pill quiet'));
     if (task.contract) chips.append(node('span', 'дог. ' + task.contract, 'pill quiet'));
     box.append(chips);

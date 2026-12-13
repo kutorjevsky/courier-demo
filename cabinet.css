@@ -635,12 +635,24 @@ fieldset.plain { margin-top: 0.8rem; }
 .task-card .pills { gap: 0.28rem; margin-bottom: 0.28rem; }
 
 .task-card .pill {
-  padding: 0.04rem 0.42rem;
-  color: #3a3a3c;
-  font-size: 0.72rem;
-  font-weight: 600;
-  background: #f2f2f7;
-  border-radius: 6px;
+  padding: 0.12rem 0.7rem;
+  color: #0a9cf5;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(10, 156, 245, 0.16);
+  border-radius: 999px;
+}
+
+.task-card .pill.quiet {
+  color: var(--text);
+  font-weight: 650;
+  background: transparent;
+}
+
+.card-status {
+  color: var(--text);
+  font-weight: 700;
+  background: none;
 }
 
 .card-top { margin: 0.2rem 0 0.08rem; line-height: 1.35; }
@@ -664,16 +676,16 @@ fieldset.plain { margin-top: 0.8rem; }
   border-radius: 50%;
 }
 
-.card-fine { margin-left: 0.35rem; color: var(--muted); font-size: 0.8rem; }
+.card-fine { margin-left: 0.35rem; color: var(--text); font-size: 0.8rem; }
 
-.card-matter { margin: 0.12rem 0 0; color: #3a3a3c; }
+.card-matter { margin: 0.12rem 0 0; color: var(--text); }
 
 .card-due {
   display: flex;
   flex-wrap: wrap;
   gap: 0.2rem 0.85rem;
   margin: 0.2rem 0 0.45rem;
-  color: var(--muted);
+  color: var(--text);
   font-size: 0.82rem;
 }
 
@@ -686,27 +698,25 @@ fieldset.plain { margin-top: 0.8rem; }
   width: auto;
   min-height: 2rem;
   padding: 0.28rem 0.45rem;
-  color: #3a3a3c;
   font-size: 0.82rem;
-  font-weight: 600;
-  background: #fff;
-  border: 1px solid #d5d5db;
-  border-radius: 8px;
+  font-weight: 700;
+  border: 0;
+  border-radius: 10px;
   box-shadow: none;
 }
 
-.act-edit { color: #0870b8; border-color: #9ed4f6; }
+.act-edit { color: #0a9cf5; background: rgba(10, 156, 245, 0.16); }
 .act-edit:hover,
-.act-edit[disabled]:hover { background: #f3fafd; }
-.act-done { color: #146c3a; border-color: #b7e0c8; }
+.act-edit[disabled]:hover { background: rgba(10, 156, 245, 0.26); }
+.act-done { color: #128a3e; background: #e3f6ea; }
 .act-done:hover,
-.act-done[disabled]:hover { background: #f3faf6; }
-.act-pause { color: #7a5b00; border-color: #ead9a0; }
+.act-done[disabled]:hover { background: #d2f0de; }
+.act-pause { color: #6a4b00; background: #fff1c2; }
 .act-pause:hover,
-.act-pause[disabled]:hover { background: #fdfaf1; }
-.act-cancel { color: #b42318; border-color: #f0c2be; }
+.act-pause[disabled]:hover { background: #ffe49a; }
+.act-cancel { color: #d21f1f; background: #fde8e6; }
 .act-cancel:hover,
-.act-cancel[disabled]:hover { background: #fdf6f5; }
+.act-cancel[disabled]:hover { background: #fad4d1; }
 
 .card-edit {
   display: grid;
