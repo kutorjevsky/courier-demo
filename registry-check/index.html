@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Проверка реестра · Мобильный помощник · LEVEL</title>
+<link rel="stylesheet" href="/cabinet.css?v=5">
+</head>
+<body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><h1>Мобильный помощник</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
+<div id="shell" class="shell" hidden>
+<nav id="sidenav" class="sidenav" aria-label="Разделы кабинета"></nav>
+<div class="shell-main">
+<div id="view-summary" class="view" hidden>
+<h2>Сводка</h2>
+<p id="summaryNote" class="lead" hidden></p>
+<section>
+<div class="block-title"><h3>Задания на сегодня</h3><span id="countToday" class="count">0</span></div>
+<div id="listToday"></div>
+</section>
+<section>
+<div class="block-title"><h3>Задания на завтра</h3><span id="countTomorrow" class="count">0</span></div>
+<div id="listTomorrow"></div>
+</section>
+<section>
+<div class="block-title"><h3>Новые поручения за 24 часа</h3><span id="countNew" class="count">0</span></div>
+<div id="listNew"></div>
+</section>
+<section>
+<h3>Журнал заданий</h3>
+<p class="lead">Полный список с фильтрами по срочности, месту, категории, статусу и представителю.</p>
+<button type="button" id="openJournal" class="primary">Журнал заданий</button>
+</section>
+</div>
+<div id="view-mine" class="view" hidden>
+<h2>Мои задания</h2>
+<p id="mineNote" class="lead" hidden></p>
+<div id="mineScopeWrap"></div>
+<div id="mineList"></div>
+</div>
+<div id="view-registry" class="view" hidden>
+<h2>Реестр заданий</h2>
+<p class="lead">Все задания. У администратора фильтры открыты ниже. Представитель переключает, чьи задания смотреть.</p>
+<p id="registryNote" class="lead" hidden></p>
+<div id="filterBlock">
+<h3>Фильтры</h3>
+<div id="adminFilters" class="filters"></div>
+</div>
+<div id="registryScopeWrap"></div>
+<div id="registryList"></div>
+<div id="liveJournal" hidden>
+<h2>Журнал поручений</h2>
+<p class="lead">Ниже список из уже существующего запроса после входа. Нового адреса сервера нет.</p>
+</div>
+</div>
+<div id="view-create" class="view" hidden>
+<h2>Создать задание</h2>
+<p id="createNote" class="lead"></p>
+<form id="registryForm">
+<label>Тип места<select id="regPlaceType" required></select></label>
+<div id="regCourtFields" hidden>
+<label>Номер договора<input id="regContract" maxlength="70" autocomplete="off"></label>
+<button type="button" id="regFindContract">Найти договор</button>
+<label>Карточка дела<select id="regCaseChoice"></select></label>
+<p id="regCaseSummary" class="lead" role="status" aria-live="polite"></p>
+<label>Где дело<select id="regWhere"></select></label>
+</div>
+<div id="regOfficeFields" hidden>
+<label>Суд или орган<input id="regPlace" maxlength="350" autocomplete="off"></label>
+<button type="button" id="regFindAgency">Найти адрес</button>
+<label id="regAgencyWrap" hidden>Орган из справочника<select id="regAgency"></select></label>
+<p id="regAgencyStatus" class="lead" role="status"></p>
+</div>
+<fieldset class="plain"><legend>Категория задания</legend><div class="checks" id="regCategories"></div></fieldset>
+<label>Суть задания<textarea id="regDetails" maxlength="6000" required></textarea></label>
+<div class="grid">
+<label>Срок начала<input id="regStart" type="date"></label>
+<label>Срок окончания<input id="regDue" type="date" required></label>
+</div>
+<label class="checkline"><input id="regBooked" type="checkbox"> Есть запись на время</label>
+<label id="regWhenWrap" hidden>Дата и время записи<input id="regWhen" type="datetime-local"></label>
+<label>Приоритет<select id="regPriority" required></select></label>
+<button id="regSave" class="primary" type="submit">Сохранить задание</button>
+</form>
+</div>
+<div id="view-distribute" class="view" hidden>
+<h2>Распределение на день</h2>
+<p id="distributeNote" class="lead"></p>
+<label class="date-field">Дата<input id="distributeDate" type="date"></label>
+<div class="day-columns">
+<section>
+<div class="block-title"><h3>Не назначены</h3><span id="countOpen" class="count">0</span></div>
+<div id="listOpen"></div>
+</section>
+<section>
+<div class="block-title"><h3>Назначены</h3><span id="countAssigned" class="count">0</span></div>
+<div id="listAssigned"></div>
+</section>
+</div>
+<button type="button" id="approveDay" class="primary">Утвердить распределение</button>
+</div>
+<div id="view-refs" class="view" hidden>
+<h2>Справочники</h2>
+<p class="example-banner">Раздел не подключён. Запросов к серверу нет, записей здесь нет.</p>
+</div>
+<div id="view-users" class="view" hidden>
+<h2>Пользователи</h2>
+<p class="example-banner">Раздел не подключён. Учётных записей здесь нет, запросов к серверу нет.</p>
+</div>
+</div>
+</div>
+<main><p id="banner" role="status" aria-live="polite"></p>
+<section id="signIn" class="signin-card"><p class="brand">LEVEL</p><h2>Мобильный помощник</h2><p class="subtitle">Выберите рабочий аккаунт Google, которому предоставлен доступ.</p><button id="submitLogin" type="button" class="primary" disabled>Войти через Google</button><p id="loginStatus" role="status" aria-live="polite"></p></section>
+<section id="editor" hidden><div class="row"><h2 class="grow" id="heading">Новое поручение</h2><button id="new" class="primary" type="button" aria-controls="taskForm" aria-expanded="false" hidden>Создать задание</button></div>
+<form id="taskForm" hidden>
+<fieldset><legend>1. Куда направить поручение</legend><label>Тип задания<select id="type" required></select></label></fieldset>
+<fieldset id="court" hidden><legend>2. Договор, дело и доверенность</legend>
+<div class="row"><label class="grow">Номер договора <input id="contract" maxlength="70" placeholder="Например, 12345/П" autocomplete="off"></label><button type="button" id="lookup">Найти в реестре</button></div>
+<div class="report" id="lookupInfo" role="status" aria-live="polite"></div>
+<label>Карточка дела<select id="caseKey"></select></label><div class="report" id="caseText"></div>
+<label>Где дело<select id="location"></select></label>
+<div class="report" id="authText"></div>
+</fieldset>
+<fieldset id="body" hidden><legend id="bodyLegend">3. Что нужно сделать</legend>
+<div id="external" hidden><div class="grid"><div><div class="row"><label class="grow">Название органа<input id="agency" maxlength="350" autocomplete="off"></label><button type="button" id="findAgency">Найти адрес</button></div><label id="agencyPick" hidden>Орган из справочника<select id="organ"></select></label><div class="report" id="addressInfo" role="status"></div></div><label>Доверитель / заявитель<input id="principal" maxlength="350"></label><label>Подразделение<input id="subdivision" maxlength="300"></label></div></div>
+<label id="refLabel"><span id="refTitle">Номер производства / заявления</span><input id="reference" maxlength="160"></label>
+<fieldset><legend>Действия (можно выбрать несколько)</legend><div class="checks" id="actions"></div></fieldset>
+<label>Короткое название<input id="title" maxlength="250"></label>
+<label>Суть задания<textarea id="details" maxlength="6000" placeholder="Что именно получить, подать или проверить. Какой результат считать исполнением?"></textarea></label>
+</fieldset>
+<fieldset id="timing" hidden><legend>Срок и посещение</legend>
+<div class="grid"><label>Срочность<select id="urgency"></select></label><label>Режим посещения<select id="appointment"></select></label>
+<label>Не ранее<input id="start" type="date"></label><label>Крайний срок<input id="due" type="date"></label>
+<label>Время / запись на приём<input id="appointmentNote" maxlength="500"></label></div>
+</fieldset>
+<fieldset id="handoff" hidden><legend>Дополнительно</legend><label>Особые отметки<textarea id="notes" maxlength="2000"></textarea></label></fieldset>
+<div class="row"><button id="save" class="primary" type="submit">Сохранить</button><button id="cancel" type="button">Отмена</button></div>
+</form></section>
+<section id="taskArea" hidden><div class="row"><h2 class="grow">Журнал поручений</h2><label>Статус<select id="filter"></select></label><button id="reload" type="button">Обновить</button></div></section>
+<div id="tasks"></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let portalToken='',googleAuth=null,googleProvider=null,authSDK=null,signingIn=false;
+const stateText=(x)=>{$('loginStatus').textContent=x;};
+function setSessionOff(){
+ portalToken='';role='';tasks=[];
+ reset();$('tasks').replaceChildren();$('taskArea').hidden=true;$('editor').hidden=true;$('signIn').hidden=false;$('exitAccount').hidden=true;
+ $('who').textContent='Рабочий кабинет · вход через Google';setBanner('');
+ if(window.leaveCabinet)leaveCabinet();
+}
+$('exitAccount').addEventListener('click',async ev=>{
+ ev.preventDefault();setSessionOff();
+ if(googleAuth)await authSDK.signOut(googleAuth).catch(()=>{});
+ stateText('Вы вышли из кабинета.');$('submitLogin').focus();
+});
+async function adoptUser(user){
+ portalToken=await user.getIdToken();
+ if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();return true;}
+ portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Кабинет не открылся. Причина указана выше.');return false;
+}
+$('submitLogin').addEventListener('click',async()=>{
+ if(!googleAuth||!googleProvider||$('submitLogin').disabled)return;
+ $('submitLogin').disabled=true;signingIn=true;stateText('Открываю выбор аккаунта Google…');
+ try{const {user}=await authSDK.signInWithPopup(googleAuth,googleProvider);await adoptUser(user);}
+ catch(x){portalToken='';stateText(x.code==='auth/popup-blocked'?'Разрешите всплывающее окно для сайта и нажмите «Войти через Google» повторно.':x.code==='auth/popup-closed-by-user'?'Окно входа закрыто.':'Не удалось войти через Google. Попробуйте ещё раз.');}
+ finally{$('submitLogin').disabled=false;signingIn=false;}
+});
+const types={court:'Суд',police:'МВД / ГИБДД',mfc:'МФЦ',fssp:'ФССП',other:'Иной орган'};
+const loc={judge:'У судьи',office:'В канцелярии',archive:'В архиве',unknown:'Неизвестно'};
+const pri={normal:'Обычное',urgent:'Срочно',hard_deadline:'Жёсткий срок'};
+const ap={unknown:'Не установлено',reception:'Только в приём',office_hours:'Можно вне приёма в часы работы',booked:'По записи'};
+const st={active:'В работе',done:'Исполнено',obsolete:'Неактуально'};
+const act={file:'Подать документы',inspect:'Ознакомиться с материалами',get_act:'Получить судебный акт',get_writ:'Получить исполнительный лист',get_documents:'Получить документы',check_status:'Проверить состояние',other:'Другое'};
+const actions={court:['file','inspect','get_act','get_writ','check_status','other'],police:['file','get_documents','check_status','other'],mfc:['file','get_documents','check_status','other'],fssp:['file','inspect','get_documents','check_status','other'],other:['file','get_documents','check_status','other']};
+const manual=['type','contract','caseKey','location','agency','principal','subdivision','reference','title','details','urgency','appointment','start','due','appointmentNote','notes'];
+const cf={principal:'Доверитель',client:'Клиент по договору',agency:'Суд',caseRef:'Номер дела',uid:'УИД',instance:'Инстанция',claimants:'Истцы / заявители',respondents:'Ответчики',others:'Иные участники',judge:'Судья',room:'Зал',address:'Адрес из справочника',roomAsOf:'Дата, на которую указан зал',caseStatus:'Статус дела',hearingDate:'Ближайшее заседание',hearingTime:'Время заседания',caseUrl:'Карточка суда'};
+const af={authorityIssuer:'Доверитель',authorityHolder:'Кому выдана',authorityRef:'Реестровый номер',authorityScope:'Открытая / закрытая',authoritySubstitution:'Право передоверия',authorityExpiry:'Срок до',authorityCheck:'Сверка'};
+let role='', knownCouriers=null, offices=[], officeToken=0, tasks=[], current=null, choices=null, loading=false, saving=false, token=0;
+function select(id,entries,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of entries){const opt=document.createElement('option');opt.value=v;opt.textContent=t;e.append(opt)}if(entries.some(x=>x[0]===selected))e.value=selected}
+function setBanner(text,error=false){$('banner').textContent=text;$('banner').classList.toggle('error',error)}
+function err(e){return String(e&&e.message||'Запрос не выполнен.').replace(/^Exception:\s*/,'')}
+const PILOT_API="https://script.google.com/macros/s/AKfycbx8dGxajIhJwe93L0-CquiMM0Dl99L8vHQzFeRAyksJtAdWHGhuN-PK27rMFEL0Kdef/exec";
+async function callPilot(method,args=[]){
+ const activeToken=method==='config'?'':await googleAuth?.currentUser?.getIdToken();
+ if(method!=='config'&&!activeToken)throw Error('Войдите через Google.');
+ const res=await fetch(PILOT_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({method,args,token:activeToken}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
+ if(!res.ok)throw Error('Сервис временно недоступен.');const reply=await res.json();
+ if(reply.ok!==true)throw Error(reply.error||'Запрос не выполнен.');return reply.data;
+}
+function rpc(name,...args){if(!portalToken)return Promise.reject(Error('Войдите в кабинет.'));return callPilot(name,args);}
+window.cabinetRpc=rpc;
+function detail(item,fields){return Object.entries(fields).filter(([k])=>item[k]).map(([k,v])=>v+': '+item[k]).join('\n')}
+function card(){const c=choices?.cases.find(x=>x.key===$('caseKey').value);
+$('caseText').textContent=c?detail(c,cf)+(!c.address?'\nАдрес: нет однозначной записи в справочнике.':''):'';
+const a=current?.caseKey===c?.key && String(current?.authorityId||'').startsWith('manual-')?current:choices?.authority;
+$('authText').textContent=a?detail(a,af):'';}
+function resetLookup(){token++;choices=null;loading=false;select('caseKey',[['','Сначала найдите договор']]);$('lookupInfo').textContent='';card();buttons()}
+function selectedActions(){return Array.from($('actions').querySelectorAll('input:checked'),x=>x.value);}
+function setActions(type,selected=[]){const root=$('actions');root.replaceChildren();for(const k of actions[type]||[]){
+const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=k;i.checked=selected.includes(k);l.append(i,document.createTextNode(act[k]));root.append(l);}}
+function clearOffice(){officeToken++;offices=[];$('agencyPick').hidden=true;$('organ').replaceChildren();$('addressInfo').textContent='';}
+function displayOffice(){const o=offices.find(x=>x.id===$('organ').value);$('addressInfo').textContent=o?(o.address||'В справочнике нет подтверждённого адреса.'):'';}
+async function findOffice(){const q=$('agency').value.trim(), type=$('type').value;clearOffice();const tag=officeToken;if(q.length<2){$('addressInfo').textContent='Введите часть названия органа или город.';return;}
+$('addressInfo').textContent='Ищу в справочнике…';
+try{const list=await rpc('searchAgencies',type,q);if(tag!==officeToken)return;offices=list;
+if(!list.length){$('addressInfo').textContent='Орган не найден. Поручение можно сохранить без адреса.';return;}
+$('agencyPick').hidden=false;select('organ',[['','Выберите орган'],...list.map(o=>[o.id,[o.name,o.locality,o.address].filter(Boolean).join(' · ')])],list.length===1?list[0].id:'');displayOffice();
+}catch(e){if(tag===officeToken)$('addressInfo').textContent=err(e);}}
+function buttons(){$('new').disabled=saving;$('cancel').disabled=saving;const court=$('type').value==='court';$('save').disabled=saving||loading||!$('type').value||(court&&(!choices||!$('caseKey').value));$('lookup').disabled=saving||loading;}
+function formType(){const t=$('type').value,c=t==='court';$('court').hidden=!c;for(const id of ['body','timing','handoff'])$(id).hidden=!t;$('external').hidden=!t||c;
+$('bodyLegend').textContent=c?'3. Что нужно сделать':'2. Что нужно сделать';
+$('refTitle').textContent=({fssp:'Номер исполнительного производства',police:'Номер обращения / материала',mfc:'Номер заявления / услуги'})[t]||'Внутренний номер / ссылка на обращение';
+for(const id of ['contract','location','caseKey'])$(id).required=c;
+$('agency').required=Boolean(t&&!c);
+for(const id of ['title','details'])$(id).required=Boolean(t);
+setActions(t,selectedActions());
+buttons();}
+function setup(){select('type',[['','Выберите орган'],...Object.entries(types)]);select('location',[['','Выберите местонахождение'],...Object.entries(loc)]);
+select('urgency',Object.entries(pri));select('appointment',Object.entries(ap));select('filter',[['all','Все'],...Object.entries(st)],'active');}
+async function lookup(choice=''){const n=$('contract').value.trim();resetLookup();if(!n){$('lookupInfo').textContent='Укажите номер договора.';return}const own=token;
+loading=true;buttons();$('lookupInfo').textContent='Проверяю реестры…';
+try{const r=await rpc('lookupContract',n);if(own!==token)return;choices=r;$('contract').value=r.contract;
+select('caseKey',[['','Выберите карточку'],...r.cases.map(c=>[c.key,[c.caseRef||'Без номера дела',c.agency||'Суд не указан',c.instance,c.principal||c.client].filter(Boolean).join(' · ')])],choice||(r.cases.length===1&&r.cases[0].agency?r.cases[0].key:''));
+$('lookupInfo').textContent=!r.cases.length?'Договор не найден. Проверьте полный номер с суффиксом.':r.cases.length>1?'По договору несколько карточек. Выберите нужное дело.':'Договор найден.';card();
+}catch(e){if(own===token)$('lookupInfo').textContent=err(e)}finally{if(own===token){loading=false;buttons()}}}
+function editorVisible(open){
+  $('taskForm').hidden=!open;
+  $('new').setAttribute('aria-expanded',String(open));
+}
+function reset(){current=null;$('taskForm').reset();$('heading').textContent='Задания';editorVisible(false);resetLookup();clearOffice();setActions('');formType();}
+async function edit(t){if(saving||$('editor').hidden)return;reset();current=t;$('heading').textContent='Редактирование поручения';editorVisible(true);
+$('type').value=t.type||'';formType();for(const k of manual)if(k!=='caseKey'&&t[k]!=null)$(k).value=t[k];formType();
+setActions(t.type,String(t.action||'').split(','));if(t.type==='court')await lookup(t.caseKey);else if(t.address)$('addressInfo').textContent=t.address;$('editor').scrollIntoView({block:'start'});}
+function el(tag,txt){const e=document.createElement(tag);e.textContent=txt;return e;}
+function render(){const root=$('tasks');root.replaceChildren();for(const t of tasks.filter(t=>$('filter').value==='all'||t.status===$('filter').value)){
+const a=el('article','');const h=el('h3',t.title);const badge=el('span',st[t.status]||t.status);badge.className='badge';a.append(h,badge);
+a.append(el('p',[types[t.type],t.agency,t.caseRef,t.contract?'договор '+t.contract:'',loc[t.location],t.start?'не ранее '+t.start:'',t.due?'до '+t.due:''].filter(Boolean).join(' · ')));
+if(t.action)a.append(el('p',String(t.action).split(',').map(k=>act[k]||k).join(' • ')));if(t.address)a.append(el('p',t.address));if(t.details)a.append(el('p',t.details));if(t.authorityCheck)a.append(el('small',t.authorityCheck));
+const r=el('div','');r.className='row';for(const [label,fn] of (role==='courier'?(t.status==='done'?[]:[['Исполнено',()=>change(t,'done')]]):[['Изменить',()=>edit(t)],...(t.status!=='done'?[['Исполнено',()=>change(t,'done')]]:[]),...(t.status!=='obsolete'?[['Неактуально',()=>change(t,'obsolete')]]:[])])){
+const b=el('button',label);b.type='button';b.addEventListener('click',fn);r.append(b);}if(t.type==='court'&&role==='admin'){const b=el('button',t.authorityId?'Уточнить доверенность':'Добавить доверенность');b.type='button';b.addEventListener('click',()=>authorityForm(a,t,b));r.append(b);}
+if(t.courier&&role==='admin')a.append(el('p','Помощник: '+t.courier));
+if(t.courierComment)a.append(el('p','Результат: '+t.courierComment));
+if(['admin','courier'].includes(role)){const b=el('button','Записать результат');b.type='button';b.onclick=()=>journalForm(a,t,b,'result');r.append(b);}
+if(role==='admin'){const b=el('button',t.courier?'Изменить исполнителя':'Назначить помощника');b.type='button';b.onclick=()=>journalForm(a,t,b,'assign');r.append(b);}
+a.append(r);root.append(a);}
+if(!root.children.length)root.append(el('p','В выбранном представлении нет поручений.'));}
+function authorityForm(parent,t,button){
+const f=el('form','');f.className='inline-authority grid';f.append(el('strong','Реквизиты исходной доверенности'));
+const fields={};for(const [k,label,options] of [
+['issuer','Доверитель'],['holder','Кому выдана'],['ref','Реестровый номер'],
+['scope','Вид',['не установлено','открытая','закрытая']],['right','Право передоверия',['не подтверждено','да','нет']],['expiry','Действует до']]){
+const l=el('label',label), i=el(options?'select':'input','');
+if(options)for(const v of options){const o=el('option',v);o.value=v;i.append(o);}
+else if(k==='expiry')i.type='date';else{i.required=true;i.maxLength=k==='ref'?160:350;}
+const existing={issuer:t.authorityIssuer,holder:t.authorityHolder,ref:t.authorityRef,scope:t.authorityScope,right:t.authoritySubstitution?.split(' по исходной')[0],expiry:t.authorityExpiry}[k];
+if(existing&&(!options||options.includes(existing)))i.value=existing;l.append(i);f.append(l);fields[k]=i;}
+const yes=el('button','Сохранить доверенность'), no=el('button','Отмена');yes.type='submit';no.type='button';f.append(yes,no);no.onclick=()=>{f.remove();button.hidden=false;};
+f.onsubmit=async e=>{e.preventDefault();yes.disabled=true;try{const secretaryAuthority=Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value]));
+await rpc('saveTask',{id:t.id,version:t.version,secretaryAuthority});if(await load())setBanner('Доверенность сохранена.');
+}catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
+button.hidden=true;parent.append(f);fields.issuer.focus();}
+async function journalForm(parent,t,button,kind){
+const form=el('form','');form.className='journal-form';
+button.hidden=true;parent.append(form);let field;
+if(kind==='result'){const l=el('label','Результат поручения');field=el('textarea','');field.maxLength=2000;field.value=t.courierComment||'';l.append(field);form.append(l);}
+else {try{knownCouriers=await rpc('getCouriers');}catch(error){setBanner(err(error),true);form.remove();button.hidden=false;return;}
+const l=el('label','Помощник по рабочему email');field=el('select','');
+for(const [v,x] of [['','Не назначен'],...knownCouriers.map(m=>[m,m])]){const opt=el('option',x);opt.value=v;field.append(opt);}
+field.value=knownCouriers.includes(t.courier)?t.courier:'';l.append(field);form.append(l);
+if(!knownCouriers.length)form.append(el('p','В списке доступа пока нет пользователей с ролью помощника.'));}
+const row=el('div','');row.className='row';const yes=el('button','Сохранить'),no=el('button','Отмена');yes.type='submit';no.type='button';row.append(yes,no);form.append(row);no.onclick=()=>{form.remove();button.hidden=false;};
+form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind==='result'?{workResult:field.value}:{assignCourier:field.value};
+try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
+catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
+field.focus();}
+async function load(initial=false){
+ try{
+   const d=await rpc('whoami');
+   if(d.registry!==true || !['admin','rep','courier'].includes(d.role))throw Error('Новый реестр пока не подключён.');
+   role=d.role;
+   $('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель',courier:'Исполнитель'})[role];
+   $('signIn').hidden=true;$('new').hidden=true;$('editor').hidden=true;$('taskArea').hidden=true;
+   if(window.enterCabinet)enterCabinet(role);
+   return true;
+ }catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}
+   setBanner(err(e),true);return false;}
+}
+async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
+$('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
+const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
+saving=true;buttons();try{await rpc('saveTask',payload);reset();if(await load())setBanner('Поручение сохранено в журнале.');}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}});
+$('type').addEventListener('change',()=>{resetLookup();clearOffice();setActions('');formType()});
+$('agency').addEventListener('input',clearOffice);
+$('findAgency').addEventListener('click',findOffice);
+$('organ').addEventListener('change',displayOffice);
+$('contract').addEventListener('input',resetLookup);
+$('contract').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!loading&&!saving)lookup()}});
+$('lookup').addEventListener('click',()=>lookup());
+$('caseKey').addEventListener('change',()=>{card();buttons();});
+$('filter').addEventListener('change',render);
+$('reload').addEventListener('click',async()=>{if(await load())setBanner('Журнал обновлён.');});
+$('cancel').addEventListener('click',()=>{if(!saving){reset();$('new').focus();}});
+$('new').addEventListener('click',()=>{
+  if(saving||$('editor').hidden||!['admin','rep'].includes(role))return;
+  if(current&&!window.confirm('Перейти к новому заданию без сохранения изменений?'))return;
+  if(current||$('taskForm').hidden)reset();
+  $('heading').textContent='Новое задание';
+  editorVisible(true);
+  $('type').focus();
+});
+setup();setSessionOff();
+stateText('Подключаю вход через Google…');
+Promise.all([
+ callPilot('config'),
+ import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
+ import('https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js')
+]).then(async ([cfg,appSDK,sdk])=>{
+ if(cfg.kind!=='google-work'||!/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.apiKey||'')||cfg.authDomain!==cfg.projectId+'.firebaseapp.com')throw Error('CONFIG');
+ authSDK=sdk;
+ googleAuth=sdk.getAuth(appSDK.initializeApp({apiKey:cfg.apiKey,authDomain:cfg.authDomain,projectId:cfg.projectId}));
+ await sdk.setPersistence(googleAuth,sdk.inMemoryPersistence);
+ googleProvider=new sdk.GoogleAuthProvider();
+ googleProvider.setCustomParameters({prompt:'select_account'});
+ sdk.onAuthStateChanged(googleAuth,async user=>{
+  if(signingIn)return;
+  if(!user){$('submitLogin').disabled=false;if(!portalToken)stateText('');return;}
+  if(portalToken)return;
+  $('submitLogin').disabled=true;stateText('Вхожу в сохранённый аккаунт…');
+  try{await adoptUser(user);}catch(x){portalToken='';stateText('Не удалось восстановить вход. Нажмите «Войти через Google».');}
+  finally{$('submitLogin').disabled=false;}
+ });
+}).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
+</script>
+<script>
+'use strict';
+/* Cabinet after Google sign-in. Lists come from listTasks.
+   There is no sample data: an unreachable registry stays empty. */
+(function () {
+  const UNAVAILABLE = 'Реестр недоступен. Задания не показаны: веб-приложение реестра ещё не развёрнуто или не отвечает.';
+  const MENU = [
+    { view: 'summary', label: 'Сводка', roles: ['admin'] },
+    { view: 'mine', label: 'Мои задания', roles: ['admin', 'rep', 'courier'] },
+    { view: 'registry', label: 'Реестр заданий', roles: ['admin', 'rep'] },
+    { view: 'create', label: 'Создать задание', roles: ['admin', 'rep'] },
+    { view: 'distribute', label: 'Распределение на день', roles: ['admin'] },
+    { view: 'refs', label: 'Справочники', roles: ['admin'] },
+    { view: 'users', label: 'Пользователи', roles: ['admin'] }
+  ];
+  const PLACE_TYPES = ['Суд', 'МВД / ГИБДД', 'МФЦ', 'ФССП', 'Иной орган'];
+  const WHERE = ['Канцелярия', 'У судьи', 'Архив', 'Неизвестно'];
+  const CATEGORIES = ['Подать документ', 'Получить документ', 'Узнать информацию', 'Ознакомиться с материалом', 'Подписать / заверить', 'Другое'];
+  const PRIORITIES = ['Низкий', 'Средний', 'Высокий'];
+  const STATUSES = ['Новое', 'Распределено', 'В работе', 'Выполнено', 'Не выполнено', 'Отменено'];
+  const URGENCY = [
+    ['all', 'Любая срочность'],
+    ['urgent', 'Срочно'],
+    ['today', 'Сегодня'],
+    ['week', 'На неделе'],
+    ['none', 'Без срока']
+  ];
+
+  const byId = id => document.getElementById(id);
+  let cabinetRole = 'courier';
+  let activeLabel = '';
+  let rows = [];
+  let helpers = [];
+  let repNames = [];
+  let selfSurname = '', selfEmail = '', lookupData = null, agencies = [], lookupSerial = 0, officeSerial = 0;
+  let loadError = '';
+  let loaded = false;
+  let wired = false;
+  let refreshToken = 0;
+
+  function node(tag, text, className) {
+    const el = document.createElement(tag);
+    if (text != null) el.textContent = text;
+    if (className) el.className = className;
+    return el;
+  }
+  function moscowDay(offset) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const y = Number(parts.find(part => part.type === 'year').value);
+    const m = Number(parts.find(part => part.type === 'month').value);
+    const d = Number(parts.find(part => part.type === 'day').value);
+    return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+  }
+  function ru(value) {
+    if (!value) return 'Без срока';
+    const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? match[3] + '.' + match[2] + '.' + match[1] : String(value);
+  }
+  function knownRole(role) {
+    return role === 'admin' || role === 'rep' || role === 'courier' ? role : 'courier';
+  }
+  function unique(values) {
+    return values.filter((value, index) => value && values.indexOf(value) === index);
+  }
+  function matchesUrgency(task, key) {
+    if (key === 'all') return true;
+    if (key === 'urgent') return task.priority === 'Высокий';
+    if (key === 'none') return !task.due;
+    const today = moscowDay(0);
+    if (key === 'today') return task.due === today;
+    if (key === 'week') return !!task.due && task.due >= today && task.due <= moscowDay(6);
+    return true;
+  }
+  function fill(root, tasks, mode) {
+    root.replaceChildren();
+    if (!tasks.length) {
+      if (!loadError) root.append(node('p', 'Заданий нет.', 'lead'));
+      return;
+    }
+    for (const task of tasks) root.append(card(task, mode));
+  }
+  function card(task, mode) {
+    const box = node('div', null, 'task-row');
+    const pills = node('div', null, 'pills');
+    pills.append(node('span', task.category || 'Без категории', 'pill'));
+    pills.append(node('span', task.status || 'Без статуса', 'pill quiet'));
+    box.append(pills);
+    box.append(node('p', [task.placeType, task.place].filter(Boolean).join(' · '), 'task-line'));
+    const where = [task.address, task.metro, task.hall && ('зал ' + task.hall), task.judge && ('судья ' + task.judge)].filter(Boolean).join(' · ');
+    if (where) box.append(node('p', where, 'task-line'));
+    if (task.where) box.append(node('p', 'Где дело: ' + task.where, 'task-line'));
+    box.append(node('p', 'Дело: ' + (task.caseNo || '—'), 'task-line'));
+    box.append(node('p', 'Договор: ' + (task.contract || '—'), 'task-line'));
+    box.append(node('p', 'Срок: ' + ru(task.due) + (task.priority ? ' · ' + task.priority : ''), 'task-line'));
+    box.append(node('p', 'Исполнитель: ' + (helpers.find(h=>h.email===task.assignee)?.surname || (task.assignee && 'Назначен') || 'Не назначен'), 'task-line'));
+    if(task.details) box.append(node('p', task.details, 'task-line'));
+    if(task.principal) box.append(node('p', 'Доверитель: '+task.principal, 'task-line'));
+    if(task.authorityScope || task.authoritySubstitution || task.authorityCheck) box.append(node('p', [task.authorityScope, task.authoritySubstitution && 'Передоверие: '+task.authoritySubstitution, task.authorityCheck].filter(Boolean).join(' · '), 'task-line'));
+    if(task.result) box.append(node('p', 'Результат: '+task.result, 'task-line'));
+    if(mode !== 'assign' && !['Выполнено','Отменено'].includes(task.status)) {
+      const editable = cabinetRole === 'admin' || cabinetRole === 'courier';
+      let resultInput;
+      if(editable) {
+        const label = node('label','Результат исполнения');
+        resultInput = node('textarea');
+        resultInput.value = task.result || ''; resultInput.maxLength = 2000;
+        label.append(resultInput);box.append(label);
+      }
+      const up = (label, patch) => {
+        const button = node('button',label);
+        button.type = 'button';
+        button.addEventListener('click',async ()=>{
+          button.disabled=true;
+          try {
+            await window.cabinetRpc('updateTask', {id:task.id,...patch()});
+            loaded=false;await refresh();
+          } catch(e) { box.append(node('p',e.message || 'Не удалось сохранить.', 'lead')); }
+          finally {button.disabled=false;}
+        });
+        box.append(button);
+      };
+      if(editable) up('Записать результат',()=>({result:resultInput.value}));
+      if(cabinetRole!=='courier') {
+        const edit = node('details');
+        edit.append(node('summary','Изменить задание'));
+        const details = node('textarea'); details.value = task.details || ''; details.maxLength=6000;
+        const dl = node('label','Суть задания'); dl.append(details);
+        const due = node('input'); due.type='date'; due.value=task.due || '';
+        const du = node('label','Крайний срок'); du.append(due);
+        edit.append(dl,du);
+        const save = node('button','Сохранить изменения'); save.type='button';
+        save.addEventListener('click',async ()=>{
+          save.disabled=true;
+          try {await window.cabinetRpc('updateTask',{id:task.id,details:details.value,due:due.value});loaded=false;await refresh();}
+          catch(e){edit.append(node('p',e.message||'Не удалось сохранить.', 'lead'));}
+          finally{save.disabled=false;}
+        });
+        edit.append(save);box.append(edit);
+      }
+      up('Отметить выполненным',()=>({status:'Выполнено',...(editable && resultInput.value ? {result:resultInput.value} : {})}));
+      if(cabinetRole!=='courier') up('Отметить неактуальным',()=>({status:'Отменено'}));
+    }
+    if (mode === 'assign') {
+      const label = node('label', 'Назначить');
+      const select = node('select');
+      select.dataset.id = task.id;
+      select.dataset.previous = task.assignee || '';
+      for (const person of [{email:'', surname:'Не назначен'}, ...helpers]) {
+        const opt = node('option', person.surname);
+        opt.value = person.email;
+        if (person.email === task.assignee) opt.selected = true;
+        select.append(opt);
+      }
+      label.append(select);
+      box.append(label);
+    }
+    return box;
+  }
+  function options(select, pairs) {
+    const current = select.value;
+    select.replaceChildren();
+    for (const [value, text] of pairs) {
+      const opt = node('option', text);
+      opt.value = value;
+      select.append(opt);
+    }
+    if ([...select.options].some(opt => opt.value === current)) select.value = current;
+  }
+  function scopeControl(id, initial) {
+    const wrap = node('label', 'Чьи задания');
+    const select = node('select');
+    select.id = id;
+    const names = unique([selfSurname, ...repNames, ...rows.map(task => task.rep)]).filter(name => name && name !== selfSurname);
+    const pairs = [['self', 'Мои задания'], ...names.map(name => [name, name]), ['all', 'Все']];
+    options(select, pairs);
+    select.value = initial;
+    select.addEventListener('change', () => { refresh(); });
+    wrap.append(select);
+    return wrap;
+  }
+  function matchesScope(task, value) {
+    if (value === 'all') return true;
+    if (value === 'self') return task.creator === selfEmail || task.assignee === selfEmail;
+    return task.rep === value || task.assignee === value;
+  }
+  function selectFilter(label, id, pairs) {
+    const wrap = node('label', label);
+    const select = node('select');
+    select.id = id;
+    options(select, pairs);
+    select.addEventListener('change', () => { refresh(); });
+    wrap.append(select);
+    return wrap;
+  }
+  function buildFilters() {
+    const root = byId('adminFilters');
+    if (root.childElementCount) return;
+    root.append(
+      selectFilter('Срочность', 'filterUrgency', URGENCY),
+      selectFilter('Тип места', 'filterGeo', [['all', 'Все места'], ...PLACE_TYPES.map(value => [value, value])]),
+      selectFilter('Метро', 'filterMetro', [['all', 'Все']]),
+      selectFilter('Категория', 'filterCategory', [['all', 'Все категории'], ...CATEGORIES.map(value => [value, value])]),
+      selectFilter('Статус', 'filterStatus', [['all', 'Все статусы'], ...STATUSES.map(value => [value, value])]),
+      selectFilter('Представитель', 'filterRep', [['all', 'Все']])
+    );
+  }
+  function refreshFilterChoices() {
+    options(byId('filterMetro'), [['all', 'Все'], ...unique(rows.map(task => task.metro)).map(value => [value, value])]);
+    options(byId('filterRep'), [['all', 'Все'], ...unique([...repNames, ...rows.map(task => task.rep)]).map(value => [value, value])]);
+  }
+  function filtered() {
+    return rows.filter(task => {
+      const category = byId('filterCategory').value;
+      if (!matchesUrgency(task, byId('filterUrgency').value)) return false;
+      if (byId('filterGeo').value !== 'all' && task.placeType !== byId('filterGeo').value) return false;
+      if (byId('filterMetro').value !== 'all' && task.metro !== byId('filterMetro').value) return false;
+      if (category !== 'all' && !String(task.category || '').split(',').map(item => item.trim()).includes(category)) return false;
+      if (byId('filterStatus').value !== 'all' && task.status !== byId('filterStatus').value) return false;
+      if (byId('filterRep').value !== 'all' && task.rep !== byId('filterRep').value) return false;
+      return true;
+    });
+  }
+  function notes() {
+    for (const id of ['summaryNote', 'mineNote', 'registryNote']) {
+      byId(id).hidden = !loadError;
+      byId(id).textContent = loadError;
+    }
+  }
+  function renderSummary() {
+    const today = moscowDay(0);
+    const tomorrow = moscowDay(1);
+    const since = Date.now() - 24 * 60 * 60 * 1000;
+    const todayRows = rows.filter(task => task.due === today);
+    const tomorrowRows = rows.filter(task => task.due === tomorrow);
+    const fresh = rows.filter(task => task.created >= since);
+    byId('countToday').textContent = String(todayRows.length);
+    byId('countTomorrow').textContent = String(tomorrowRows.length);
+    byId('countNew').textContent = String(fresh.length);
+    fill(byId('listToday'), todayRows);
+    fill(byId('listTomorrow'), tomorrowRows);
+    fill(byId('listNew'), fresh);
+  }
+  function renderMine() {
+    const wrap = byId('mineScopeWrap');
+    wrap.hidden = cabinetRole !== 'admin';
+    if (!wrap.childElementCount && cabinetRole === 'admin') wrap.append(scopeControl('mineScope', cabinetRole === 'admin' ? 'all' : 'self'));
+    let list = rows;
+    if (cabinetRole === 'courier') list = list.filter(task => matchesScope(task, 'self'));
+    else if (byId('mineScope')) list = list.filter(task => matchesScope(task, byId('mineScope').value));
+    fill(byId('mineList'), list);
+  }
+  function renderRegistry() {
+    const admin = cabinetRole === 'admin';
+    byId('filterBlock').hidden = !admin;
+    const wrap = byId('registryScopeWrap');
+    wrap.hidden = true;
+    let list = rows;
+    if (admin) list = filtered();
+    else if (cabinetRole === 'courier') list = list.filter(task => matchesScope(task, 'self'));
+    else if (byId('registryScope')) list = list.filter(task => matchesScope(task, byId('registryScope').value));
+    fill(byId('registryList'), list);
+    byId('liveJournal').hidden = true;
+  }
+  function dayTasks() {
+    const day = byId('distributeDate').value || moscowDay(0);
+    return rows.filter(task => !['Выполнено','Отменено'].includes(task.status) && (task.assignedDate === day || (!task.assignedDate && task.due === day)));
+  }
+  function renderDistribution() {
+    if (!byId('distributeDate').value) byId('distributeDate').value = moscowDay(0);
+    const open = dayTasks().filter(task => !task.assignee);
+    const assigned = dayTasks().filter(task => task.assignee);
+    byId('countOpen').textContent = String(open.length);
+    byId('countAssigned').textContent = String(assigned.length);
+    fill(byId('listOpen'), open, 'assign');
+    fill(byId('listAssigned'), assigned, 'assign');
+    if (loadError) byId('distributeNote').textContent = loadError;
+  }
+  async function loadRows(force) {
+    if (!force && loaded) return;
+    if (typeof window.cabinetRpc !== 'function') {
+      rows = [];
+      loadError = UNAVAILABLE;
+      loaded = false;
+      return;
+    }
+    try {
+      const data = await window.cabinetRpc('listTasks', cabinetRole === 'admin' ? 'all' : 'mine');
+      if (!data || data.registry !== true) {
+        rows = [];
+        helpers = [];
+        repNames = [];
+        loadError = 'Новый реестр ещё не развёрнут. Задания не показаны.';
+        loaded = false;
+        return;
+      }
+      rows = data.tasks || [];
+      helpers = data.helpers || [];
+      repNames = data.reps || [];
+      selfSurname = data.surname || '';
+      selfEmail = data.email || '';
+      loadError = '';
+      loaded = true;
+    } catch (error) {
+      rows = [];
+      loadError = 'Реестр недоступен. ' + (error && error.message ? error.message : 'Сервер не ответил.');
+      loaded = false;
+    }
+  }
+  async function refresh() {
+    const token = ++refreshToken;
+    await loadRows(false);
+    if (token !== refreshToken) return;
+    notes();
+    refreshFilterChoices();
+    renderSummary();
+    renderMine();
+    renderRegistry();
+    renderDistribution();
+  }
+  function showView(view, label) {
+    for (const item of MENU) byId('view-' + item.view).hidden = true;
+    byId('view-' + view).hidden = false;
+    activeLabel = label || activeLabel;
+    for (const button of byId('sidenav').querySelectorAll('.nav-btn')) {
+      const on = button.dataset.label === activeLabel;
+      button.classList.toggle('is-active', on);
+      if (on) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    if (view === 'create') byId('regPlaceType').focus();
+    if (window.matchMedia('(max-width: 800px)').matches) {
+      byId('shell').classList.remove('nav-open');
+      byId('menuToggle').setAttribute('aria-expanded', 'false');
+    }
+  }
+  function buildNav() {
+    const nav = byId('sidenav');
+    nav.replaceChildren();
+    for (const item of MENU) {
+      if (!item.roles.includes(cabinetRole)) continue;
+      const button = node('button', item.label, 'nav-btn');
+      button.type = 'button';
+      button.dataset.view = item.view;
+      button.dataset.label = item.label;
+      button.addEventListener('click', () => showView(item.view, item.label));
+      nav.append(button);
+    }
+  }
+  function optionList(select, values, placeholder) {
+    select.replaceChildren();
+    if (placeholder) {
+      const empty = node('option', placeholder);
+      empty.value = '';
+      select.append(empty);
+    }
+    for (const value of values) {
+      const opt = node('option', value);
+      opt.value = value;
+      select.append(opt);
+    }
+  }
+  function syncPlace() {
+    const court = byId('regPlaceType').value === 'Суд';
+    const picked = Boolean(byId('regPlaceType').value);
+    byId('regCourtFields').hidden = !court;
+    byId('regOfficeFields').hidden = !picked || court;
+    for(const id of ['regContract','regWhere','regCaseChoice']) byId(id).required = court;
+    byId('regPlace').required = picked && !court;
+  }
+  function showSelectedCase() {
+    const chosen=lookupData?.cases.find(item=>item.key===byId('regCaseChoice').value);
+    const auth=lookupData?.authority;
+    byId('regCaseSummary').textContent = chosen ? [
+      chosen.principal && 'Доверитель: '+chosen.principal, chosen.agency, chosen.caseRef,
+      chosen.judge && 'Судья: '+chosen.judge, chosen.room && 'Зал: '+chosen.room,
+      chosen.address || 'Адрес в справочнике не подтверждён',
+      chosen.claimants && 'Истцы: '+chosen.claimants, chosen.respondents && 'Ответчики: '+chosen.respondents,
+      auth?.authorityScope, auth?.authoritySubstitution && 'Передоверие: '+auth.authoritySubstitution,
+      auth?.authorityCheck
+    ].filter(Boolean).join(' · ') : '';
+  }
+  async function findContract() {
+    const tag=++lookupSerial, field=byId('regContract'), button=byId('regFindContract');
+    lookupData=null;options(byId('regCaseChoice'),[['','Выберите дело']]);
+    byId('regCaseSummary').textContent='Ищу договор…';button.disabled=true;
+    try {
+      const data=await window.cabinetRpc('lookupContract',field.value.trim());
+      if(tag!==lookupSerial)return;
+      lookupData=data;field.value=data.contract;
+      options(byId('regCaseChoice'),[['','Выберите дело'],...data.cases.map(c=>[c.key,[c.caseRef || 'Без номера',c.agency,c.principal].filter(Boolean).join(' · ')])]);
+      if(data.cases.length===1)byId('regCaseChoice').value=data.cases[0].key;
+      showSelectedCase();
+      if(!data.cases.length)byId('regCaseSummary').textContent='Карточка договора не найдена или недоступна.';
+    } catch (e) {if(tag===lookupSerial)byId('regCaseSummary').textContent=e.message;}
+    finally {button.disabled=false;}
+  }
+  async function findAgency() {
+    const tag=++officeSerial, button=byId('regFindAgency');
+    byId('regAgencyStatus').textContent='Ищу адрес…';button.disabled=true;
+    try {
+      const matches=await window.cabinetRpc('searchAgencies',byId('regPlaceType').value,byId('regPlace').value);
+      if(tag!==officeSerial)return;
+      agencies=matches;options(byId('regAgency'),[['','Выберите орган'],...matches.map(r=>[r.id,[r.name,r.address].filter(Boolean).join(' · ')])]);
+      byId('regAgencyWrap').hidden=!matches.length;
+      if(matches.length===1)byId('regAgency').value=matches[0].id;
+      byId('regAgencyStatus').textContent=matches.length?'Выберите нужный орган.':'Адрес не подтверждён справочником.';
+    } catch(e){if(tag===officeSerial)byId('regAgencyStatus').textContent=e.message;}
+    finally {button.disabled=false;}
+  }
+  function initForm() {
+    if (byId('regPlaceType').childElementCount) return;
+    optionList(byId('regPlaceType'), PLACE_TYPES, 'Выберите тип места');
+    optionList(byId('regWhere'), WHERE, 'Не выбрано');
+    optionList(byId('regPriority'), PRIORITIES, 'Выберите приоритет');
+    options(byId('regCaseChoice'),[['','Сначала найдите договор']]);
+    byId('regPlaceType').addEventListener('change',()=>{syncPlace();++officeSerial;agencies=[];byId('regAgencyWrap').hidden=true;options(byId('regAgency'),[]);byId('regAgencyStatus').textContent='';});
+    byId('regContract').addEventListener('input',()=>{++lookupSerial;lookupData=null;options(byId('regCaseChoice'),[['','Сначала найдите договор']]);showSelectedCase();});
+    byId('regCaseChoice').addEventListener('change',showSelectedCase);
+    byId('regFindContract').addEventListener('click',findContract);
+    byId('regPlace').addEventListener('input',()=>{++officeSerial;agencies=[];options(byId('regAgency'),[]);byId('regAgencyWrap').hidden=true;byId('regAgencyStatus').textContent='';});
+    byId('regFindAgency').addEventListener('click',findAgency);
+    syncPlace();
+    const box = byId('regCategories');
+    for (const name of CATEGORIES) {
+      const label = node('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = name;
+      label.append(input, document.createTextNode(name));
+      box.append(label);
+    }
+    byId('regBooked').addEventListener('change', () => {
+      byId('regWhenWrap').hidden = !byId('regBooked').checked;
+      byId('regWhen').required = byId('regBooked').checked;
+    });
+    byId('registryForm').addEventListener('submit', submitTask);
+  }
+  async function submitTask(event) {
+    event.preventDefault();
+    const categories = [...byId('regCategories').querySelectorAll('input:checked')].map(input => input.value);
+    const note = byId('createNote');
+    if (!categories.length) {
+      note.textContent = 'Выберите хотя бы одну категорию.';
+      return;
+    }
+    const payload = {
+      placeType: byId('regPlaceType').value,
+      contract: byId('regContract').value,
+      place: byId('regPlace').value,
+      caseKey: byId('regCaseChoice').value,
+      agencyId: agencies.some(x=>x.id===byId('regAgency').value) ? byId('regAgency').value : '',
+      where: byId('regWhere').value,
+      categories: categories,
+      details: byId('regDetails').value,
+      start: byId('regStart').value,
+      due: byId('regDue').value,
+      booked: byId('regBooked').checked,
+      appointmentAt: byId('regWhen').value,
+      priority: byId('regPriority').value
+    };
+    byId('regSave').disabled = true;
+    note.textContent = 'Сохраняю задание…';
+    try {
+      const saved = await window.cabinetRpc('createTask', payload);
+      if (!saved || saved.registry !== true) throw new Error('Новый реестр ещё не развёрнут.');
+      byId('registryForm').reset();
+      byId('regWhenWrap').hidden = true;
+      byId('regWhen').required = false;
+      lookupData=null;agencies=[];options(byId('regCaseChoice'),[['','Сначала найдите договор']]);showSelectedCase();
+      byId('regAgencyWrap').hidden=true;options(byId('regAgency'),[]);byId('regAgencyStatus').textContent='';syncPlace();
+      note.textContent = 'Задание ' + saved.id + ' записано в реестр.';
+      loaded = false;
+      await refresh();
+    } catch (error) {
+      note.textContent = error && error.message ? error.message : 'Не удалось сохранить задание.';
+    } finally {
+      byId('regSave').disabled = false;
+    }
+  }
+  function placeBanner() {
+    const main = byId('shell').querySelector('.shell-main');
+    const banner = byId('banner');
+    if (banner.parentElement !== main) main.prepend(banner);
+  }
+  function restoreBanner() {
+    const main = document.querySelector('body > main');
+    const banner = byId('banner');
+    if (banner.parentElement !== main) main.insertBefore(banner, byId('signIn'));
+  }
+  async function approveDay() {
+    const note = byId('distributeNote');
+    const day = byId('distributeDate').value || moscowDay(0);
+    const selects = [...byId('view-distribute').querySelectorAll('select[data-id]')].filter(s=>s.value && s.value!==s.dataset.previous);
+    if (!selects.length) {
+      note.textContent = 'Выберите исполнителя хотя бы для одного задания.';
+      return;
+    }
+    byId('approveDay').disabled = true;
+    note.textContent = 'Записываю распределение…';
+    try {
+      for (const select of selects) {
+        const saved = await window.cabinetRpc('updateTask', {
+          id: select.dataset.id,
+          assignee: select.value,
+          assignedDate: day,
+          approve: true
+        });
+        if (!saved || saved.registry !== true) throw new Error('Новый реестр ещё не развёрнут.');
+      }
+      note.textContent = 'Распределение записано в реестр.';
+      loaded = false;
+      await refresh();
+    } catch (error) {
+      note.textContent = error && error.message ? error.message : 'Не удалось утвердить распределение.';
+    } finally {
+      byId('approveDay').disabled = false;
+    }
+  }
+  function wire() {
+    if (wired) return;
+    wired = true;
+    buildFilters();
+    initForm();
+    byId('menuToggle').addEventListener('click', () => {
+      const open = byId('shell').classList.toggle('nav-open');
+      byId('menuToggle').setAttribute('aria-expanded', String(open));
+    });
+    byId('openJournal').addEventListener('click', () => showView('registry', 'Реестр заданий'));
+    byId('distributeDate').addEventListener('change', () => { renderDistribution(); });
+    byId('approveDay').addEventListener('click', () => { approveDay(); });
+  }
+  function defaultView(role) {
+    if (role === 'admin') return ['summary', 'Сводка'];
+    return ['mine', 'Мои задания'];
+  }
+  window.enterCabinet = function (role) {
+    cabinetRole = knownRole(role);
+    loaded = false;
+    wire();
+    placeBanner();
+    byId('editor').hidden = true;
+    byId('signIn').hidden = true;
+    byId('shell').hidden = false;
+    byId('exitAccount').hidden = false;
+    document.body.classList.add('cabinet-open');
+    const previous = activeLabel;
+    buildNav();
+    byId('mineScopeWrap').replaceChildren();
+    byId('registryScopeWrap').replaceChildren();
+    const keep = MENU.find(item => item.label === previous && item.roles.includes(cabinetRole));
+    if (keep) showView(keep.view, keep.label);
+    else {
+      const [view, label] = defaultView(cabinetRole);
+      showView(view, label);
+    }
+    refresh();
+  };
+  window.leaveCabinet = function () {
+    document.body.classList.remove('cabinet-open');
+    byId('shell').hidden = true;
+    byId('shell').classList.remove('nav-open');
+    byId('menuToggle').setAttribute('aria-expanded', 'false');
+    activeLabel = '';
+    loaded = false;
+    rows = [];
+    restoreBanner();
+  };
+})();
+
+</script>
+</body></html>
+
