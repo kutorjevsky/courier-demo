@@ -196,10 +196,10 @@ select {
   width: 100%;
   margin-top: 0.35rem;
   padding: 0.72rem 0.9rem;
-  color: inherit;
-  background: var(--surface-muted);
-  border: 0;
-  border-radius: var(--radius-control);
+  color: var(--text);
+  background: #fff;
+  border: 1px solid #e1e1e6;
+  border-radius: 14px;
 }
 
 textarea { min-height: 5.5rem; resize: vertical; }
@@ -490,7 +490,24 @@ body.cabinet-open .topbar-inner { max-width: 1180px; }
 #approveDay { margin-top: 0.25rem; }
 
 .checkline { display: flex; align-items: center; gap: 0.55rem; }
-.checkline input { width: auto; margin: 0; }
+.checkline input { width: auto; margin: 0; border: 0; background: transparent; }
+
+.topbar .brand { margin: 0 0 0.1rem; }
+
+#registryForm,
+#filterBlock {
+  margin-bottom: 1rem;
+  padding: 1.2rem 1.25rem;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow: var(--shadow-soft);
+}
+
+#mineList .task-row,
+#registryList .task-row {
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
 fieldset.plain { margin-top: 0.8rem; }
 #registryForm { margin-top: 0; }
 #registryForm > label,
