@@ -36,3 +36,23 @@ s.updateTaskLocked(helper,{id:'З-000001',result:'Получено',status:'Вы
 s.updateTaskLocked(rep,{id:'З-000001',details:'Новое описание',due:'2026-12-19'},'З-000001');assert.equal(saved[2],'Новое описание');
 assert.throws(()=>s.updateTaskLocked({...rep,email:'other@example.test'},{id:'З-000001',status:'Выполнено'},'З-000001'),/недоступно/);
 console.log('PASS: role boundaries; date validity; creation, auto-fill, update, completion');
+assert.equal(s.contractKey_('13622/П'),'13622');
+assert.equal(s.contractKey_('  № 13622 '),'13622');
+function table(headers, rows){return {map:Object.fromEntries(headers.map((name,index)=>[name,index])), rows};}
+const contractHeaders=['ID договора','Номер договора','Клиент','Доверители','Юрист','Представитель'];
+const caseHeaders=['ID дела','ID договора','Номер договора','Номер дела','Суд','Судья','Зал','Истцы / заявители','Ответчики'];
+const authHeaders=['ID доверенности','ID договора','Номер договора','Вид','Доверитель','Кому выдана','Реестровый номер','Срок действия до','Истекла на 13.12.2026','Право передоверия'];
+const contracts=table(contractHeaders,[['C-1','13622','Клиент Пример','Доверители Пример','Юрист Пример','Иванов']]);
+const noCases=table(caseHeaders,[]);
+const auths=table(authHeaders,[['A-1','C-1','13622','закрытая','Доверители Пример','Помощник Пример','77','2026-01-01','да','нет']]);
+const ivanov={role:'rep',surname:'Иванов'};
+const bare=s.lookupFromTables_(contracts,noCases,auths,'13622/П',ivanov,'2026-12-13');
+assert.equal(bare.found,true);assert.equal(bare.contract,'13622');assert.equal(bare.cases.length,0);
+assert.equal(bare.client,'Клиент Пример');assert.equal(bare.lawyer,'Юрист Пример');assert.equal(bare.representative,'Иванов');
+assert.match(bare.authority.authorityCheck,/истекла/);assert.match(bare.authority.authorityCheck,/без права передоверия/);assert.match(bare.authority.authorityCheck,/Помощник Пример/);
+assert.throws(()=>s.lookupFromTables_(contracts,noCases,auths,'13622',{role:'rep',surname:'Петров'},'2026-12-13'),/Нет доступа/);
+const withCase=table(caseHeaders,[['D-1','C-1','13622','А40-1/2026','Примерный суд','Судья Пример','12','Истец Пример','Ответчик Пример']]);
+const linked=s.lookupFromTables_(contracts,withCase,table(authHeaders,[]),'13622',{role:'admin',surname:'Владелец'},'2026-12-13');
+assert.equal(linked.cases.length,1);assert.equal(linked.cases[0].agency,'Примерный суд');assert.equal(linked.cases[0].caseRef,'А40-1/2026');
+assert.equal(s.lookupFromTables_(contracts,noCases,table(authHeaders,[]),'999',ivanov,'2026-12-13').found,false);
+console.log('PASS: unified contract lookup');
