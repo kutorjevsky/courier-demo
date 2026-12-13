@@ -73,9 +73,44 @@ assert.equal(JSON.stringify(people.map(item=>item.name)), JSON.stringify(['См�
 assert.equal(s.nextRouteId_([[ '', 'З-1', 1, 'Смирнов', 'М-000002', 'Иванов', '2026-12-14 10:00' ]]), 'М-000003');
 assert.equal(s.routeStatus_('Новое'), 'Распределено');
 assert.equal(s.routeStatus_('Выполнено'), 'Выполнено');
-const built=s.buildRouteSave_([[ '2026-12-14', 'З-9', 1, 'Смирнов', 'М-000001', 'Иванов', '2026-12-14 09:00' ]], {routeId:'', date:'2026-12-15', executor:'Кузнецова', taskIds:['З-1','З-2'], actor:'Иванов', when:'2026-12-15 11:00'});
-assert.equal(built.routeId,'М-000002');assert.equal(built.rows.length,3);assert.equal(built.rows[2][2],2);assert.equal(built.rows[0][4],'М-000001');
-const replaced=s.buildRouteSave_(built.rows, {routeId:'М-000002', date:'2026-12-15', executor:'Кузнецова', taskIds:['З-2','З-1'], actor:'Петров', when:'2026-12-15 12:00'});
-assert.equal(replaced.rows.length,3);assert.equal(replaced.rows[1][1],'З-2');assert.equal(replaced.rows[1][5],'Иванов');
-assert.throws(()=>s.saveRoute_({role:'courier',email:'helper@example.test'}, {}), /маршрут/);
-console.log('PASS: route order, executors, contract surnames');
+
+assert.throws(()=>s.saveRoute_(rep, {}), /маршрут/i);
+assert.throws(()=>s.listRoutes_(rep), /маршрут/i);
+assert.throws(()=>s.listExecutors_(helper), /маршрут/i);
+assert.equal(s.routeStatus_('Приостановлено'), 'Приостановлено');
+const headers=[...s.ROUTE_HEADERS_];
+const foreign=['2026-12-15','З-X',1,'Другой','М-000002','Владелец','дата'];
+let routes=[headers, ['2026-12-15','З-A',1,'Курьер','М-000001','Владелец','дата'],foreign.slice(),['2026-12-15','З-B',2,'Курьер','М-000001','Владелец','дата']];
+let writes=[], changes=[], failAppend=false;
+const fakeSheet={getLastRow:()=>routes.length,getMaxRows:()=>1000,getRange:(row,col,n)=>({
+  getValues:()=>routes.slice(row-1,row-1+n).map(x=>x.slice()),
+  setValues:rows=>{
+    if(failAppend) throw Error('simulated route I/O failure');
+    assert.equal(col,1); assert.equal(row===3,false,'must never overwrite other route');
+    writes.push([row,n]); rows.forEach((v,i)=>{routes[row-1+i]=[...v]});
+  }
+})};
+s.getSheet_=()=>fakeSheet;
+s.routesBook_=()=>({});
+s.readExecutors_=()=>[{name:'Курьер'}];
+s.taskSheet=()=>({getRange:(row,col)=>({setValue:value=>changes.push([row,col,value])})});
+s.findRow=(_,id)=>id==='BAD'?null:{row:parseInt(id.split('-').pop(),36),task:{status:id==='З-P'?'Приостановлено':'Новое',assignedDate:''}};
+const base={routeId:'М-000001',date:'2026-12-15',executor:'Курьер'};
+assert.throws(()=>s.saveRoute_(admin,{...base, taskIds:['З-A','З-B','BAD']}),/недоступно/);
+assert.throws(()=>s.saveRoute_(admin,{...base, taskIds:['З-A','З-B','З-P']}),/приостановлено/);
+assert.throws(()=>s.saveRoute_(admin,{...base, taskIds:['З-A','З-C']}),/уже добавили/);
+assert.throws(()=>s.saveRoute_(admin,{...base, routeId:'М-999999',taskIds:['З-A']}),/не найден/);
+assert.deepEqual(writes,[]);assert.deepEqual(changes,[]);
+failAppend=true;
+assert.throws(()=>s.saveRoute_(admin,{...base,taskIds:['З-B','З-A','З-C']}),/I\/O failure/);
+assert.deepEqual(changes,[]);assert.deepEqual(routes[2],foreign);
+failAppend=false;
+assert.equal(s.saveRoute_(admin,{...base,taskIds:['З-B','З-A','З-C']}).id,'М-000001');
+assert.deepEqual(routes[2],foreign);
+assert.deepEqual(JSON.parse(JSON.stringify(s.listRoutes_(admin)[0].taskIds)),['З-B','З-A','З-C']);
+assert.equal(routes[1][5],'Владелец');assert.equal(changes.length,9);assert.equal(changes.some(x=>x[1]===22),false);
+const oldLength=routes.length;
+const fresh={date:'2026-12-16',executor:'Курьер',taskIds:['З-D']};
+assert.equal(s.saveRoute_(admin,fresh).id,'М-000003');
+assert.equal(s.saveRoute_(admin,fresh).id,'М-000003');assert.equal(routes.length,oldLength+1);
+console.log('PASS: protected routes, append and reorder, stale draft, role boundaries, validation before writes, retry');
