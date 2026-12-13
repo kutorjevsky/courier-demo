@@ -54,14 +54,19 @@
 <p id="createNote" class="lead"></p>
 <form id="registryForm">
 <label>Тип места<select id="regPlaceType" required></select></label>
+<div id="regCourtFields" hidden>
 <label>Номер договора<input id="regContract" maxlength="70" autocomplete="off"></label>
-<label>Суд или орган<input id="regPlace" maxlength="350" required autocomplete="off"></label>
-<label>Адрес<input id="regAddress" maxlength="350" autocomplete="off"></label>
-<label>Метро<input id="regMetro" maxlength="120" autocomplete="off"></label>
-<label>Судья<input id="regJudge" maxlength="200" autocomplete="off"></label>
-<label>Зал<input id="regHall" maxlength="80" autocomplete="off"></label>
-<label>Номер дела<input id="regCase" maxlength="160" autocomplete="off"></label>
+<button type="button" id="regFindContract">Найти договор</button>
+<label>Карточка дела<select id="regCaseChoice"></select></label>
+<p id="regCaseSummary" class="lead" role="status" aria-live="polite"></p>
 <label>Где дело<select id="regWhere"></select></label>
+</div>
+<div id="regOfficeFields" hidden>
+<label>Суд или орган<input id="regPlace" maxlength="350" autocomplete="off"></label>
+<button type="button" id="regFindAgency">Найти адрес</button>
+<label id="regAgencyWrap" hidden>Орган из справочника<select id="regAgency"></select></label>
+<p id="regAgencyStatus" class="lead" role="status"></p>
+</div>
 <fieldset class="plain"><legend>Категория задания</legend><div class="checks" id="regCategories"></div></fieldset>
 <label>Суть задания<textarea id="regDetails" maxlength="6000" required></textarea></label>
 <div class="grid">
@@ -148,7 +153,7 @@ $('exitAccount').addEventListener('click',async ev=>{
 async function adoptUser(user){
  portalToken=await user.getIdToken();
  if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();return true;}
- portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Нет доступа. Выберите разрешённый рабочий аккаунт Google.');return false;
+ portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Кабинет не открылся. Причина указана выше.');return false;
 }
 $('submitLogin').addEventListener('click',async()=>{
  if(!googleAuth||!googleProvider||$('submitLogin').disabled)return;
@@ -265,7 +270,18 @@ form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind===
 try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
 catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
 field.focus();}
-async function load(initial=false){try{const d=await rpc('listTasks');tasks=[];role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('editor').hidden=true;$('taskArea').hidden=true;render();if(window.enterCabinet)enterCabinet(role,false);return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
+async function load(initial=false){
+ try{
+   const d=await rpc('whoami');
+   if(d.registry!==true || !['admin','rep','courier'].includes(d.role))throw Error('Новый реестр пока не подключён.');
+   role=d.role;
+   $('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель',courier:'Исполнитель'})[role];
+   $('signIn').hidden=true;$('new').hidden=true;$('editor').hidden=true;$('taskArea').hidden=true;
+   if(window.enterCabinet)enterCabinet(role);
+   return true;
+ }catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}
+   setBanner(err(e),true);return false;}
+}
 async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
 $('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
 const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
@@ -299,7 +315,7 @@ Promise.all([
  if(cfg.kind!=='google-work'||!/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.apiKey||'')||cfg.authDomain!==cfg.projectId+'.firebaseapp.com')throw Error('CONFIG');
  authSDK=sdk;
  googleAuth=sdk.getAuth(appSDK.initializeApp({apiKey:cfg.apiKey,authDomain:cfg.authDomain,projectId:cfg.projectId}));
- await sdk.setPersistence(googleAuth,sdk.browserLocalPersistence).catch(()=>sdk.setPersistence(googleAuth,sdk.browserSessionPersistence));
+ await sdk.setPersistence(googleAuth,sdk.inMemoryPersistence);
  googleProvider=new sdk.GoogleAuthProvider();
  googleProvider.setCustomParameters({prompt:'select_account'});
  sdk.onAuthStateChanged(googleAuth,async user=>{
@@ -312,6 +328,6 @@ Promise.all([
  });
 }).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
 </script>
-<script src="/cabinet.js?v=5"></script>
+<script src="/cabinet.js?v=6"></script>
 </body></html>
 
