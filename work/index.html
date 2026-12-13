@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мобильный помощник · LEVEL</title>
-<link rel="stylesheet" href="/cabinet.css?v=12">
+<link rel="stylesheet" href="/cabinet.css?v=13">
 </head>
 <body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><p class="brand">LEVEL</p><h1>Кабинет помощника</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
 <div id="shell" class="shell" hidden>
@@ -95,6 +95,19 @@
 <p id="distributeCount" class="lead"></p>
 <div id="distributeList"></div>
 </div>
+<div id="view-route" class="view" hidden>
+<h2 id="routeHeading">Маршрут</h2>
+<p id="routeNote" class="lead" hidden></p>
+<div class="route-fields">
+<label>Дата<input id="routeDate" type="date" required></label>
+<label>Исполнитель<select id="routeExecutor" required></select></label>
+</div>
+<ol id="routeList" class="route-list"></ol>
+<div class="route-save-row">
+<button type="button" id="routeBack">К списку</button>
+<button type="button" id="routeSave" class="primary">Сформировать маршрут</button>
+</div>
+</div>
 <div id="view-refs" class="view" hidden>
 <h2>Справочники</h2>
 <p class="example-banner">Раздел не подключён. Запросов к серверу нет, записей здесь нет.</p>
@@ -102,6 +115,18 @@
 <div id="view-users" class="view" hidden>
 <h2>Пользователи</h2>
 <p class="example-banner">Раздел не подключён. Учётных записей здесь нет, запросов к серверу нет.</p>
+</div>
+<div id="routeBar" class="route-bar" hidden>
+<button type="button" id="routeCreate" class="primary">Сформировать маршрут</button>
+<button type="button" id="routeAppend" class="primary">Добавить в маршрут</button>
+</div>
+<div id="routePick" class="route-pick" hidden>
+<div class="route-pick-card">
+<h3>Добавить в маршрут</h3>
+<p id="routePickNote" class="lead"></p>
+<div id="routePickList"></div>
+<button type="button" id="routePickClose">Закрыть</button>
+</div>
 </div>
 </div>
 </div>
@@ -349,6 +374,6 @@ Promise.all([
  });
 }).catch(()=>showSessionScreen('retry','Сервис входа пока недоступен.'));
 </script>
-<script src="/cabinet.js?v=12"></script>
+<script src="/cabinet.js?v=13"></script>
 </body></html>
 

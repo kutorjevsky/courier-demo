@@ -83,14 +83,54 @@
     }
     for (const task of tasks) root.append(card(task, mode));
   }
-  function card(task) {
-    const box = node('article', null, 'task-card');
+  let selected = new Set();
+  let routeDraft = null;
+  let routeReturn = 'registry';
+  function partyNames(value) {
+    const seen = new Set();
+    return String(value || '').split(/[,;\n]+/).map(part => part.trim().split(/\s+/)[0] || '').filter(name => {
+      if (!name || seen.has(name)) return false;
+      seen.add(name);
+      return true;
+    }).slice(0, 4);
+  }
+  function statusChip(status) {
+    const kind = status === 'Выполнено' ? ' is-done' : status === 'Отменено' ? ' is-cancel' : status === 'Приостановлено' ? ' is-pause' : '';
+    return node('span', status || 'Без статуса', 'card-status' + kind);
+  }
+  function card(task, mode) {
+    const pick = mode === 'pick' && (cabinetRole === 'admin' || cabinetRole === 'rep');
+    const box = node('article', null, 'task-card' + (pick ? ' is-selectable' : ''));
+    if (pick) {
+      const label = node('label', '', 'card-check');
+      const input = node('input');
+      input.type = 'checkbox';
+      input.checked = selected.has(task.id);
+      input.setAttribute('aria-label', 'Выбрать задание');
+      input.addEventListener('change', () => {
+        if (input.checked) selected.add(task.id);
+        else selected.delete(task.id);
+        syncRouteBar();
+      });
+      label.append(input);
+      box.append(label);
+    }
+    const main = node('div', null, 'card-main');
     const chips = node('div', null, 'pills');
     if (task.category) chips.append(node('span', task.category, 'pill'));
-    chips.append(node('span', task.status || 'Без статуса', 'card-status'));
-    if (task.where) chips.append(node('span', task.where, 'pill quiet'));
-    if (task.contract) chips.append(node('span', 'дог. ' + task.contract, 'pill quiet'));
-    box.append(chips);
+    chips.append(statusChip(task.status));
+    const seen = new Set();
+    const quiet = text => {
+      const label = String(text || '').trim();
+      if (!label || seen.has(label)) return;
+      seen.add(label);
+      chips.append(node('span', label, 'pill quiet'));
+    };
+    if (task.where) quiet(task.where);
+    if (task.contract) quiet('дог. ' + task.contract);
+    partyNames(task.rep).forEach(quiet);
+    partyNames(task.lawyer).forEach(name => quiet(name));
+    main.append(chips);
     const top = node('p', null, 'card-top');
     const lead = node('span', null, 'card-lead');
     if (task.principal) lead.append(node('span', task.principal, 'card-name'));
@@ -99,15 +139,23 @@
     top.append(lead);
     const fine = [task.address && ('(' + task.address + ')'), taskMetro(task), task.judge, task.hall && ('зал ' + task.hall)].filter(Boolean).join(' · ');
     if (fine) top.append(node('span', fine, 'card-fine'));
-    box.append(top);
+    main.append(top);
     const matter = [task.caseNo, task.details].filter(Boolean).join(' · ');
-    if (matter) box.append(node('p', matter, 'card-matter'));
+    if (matter) main.append(node('p', matter, 'card-matter'));
     const due = node('p', null, 'card-due');
     if (overdue(task)) due.append(node('span', 'Просрочено', 'late'));
     due.append(node('span', 'Срок: ' + ru(task.due)));
-    due.append(node('span', 'Приоритет: ' + (task.priority || 'не указан').toLowerCase()));
-    box.append(due);
-    if (!['Выполнено', 'Отменено'].includes(task.status)) box.append(cardActions(task));
+    const priority = node('span');
+    priority.append(document.createTextNode('Приоритет: '));
+    if (task.priority === 'Высокий') {
+      const mark = node('span', '!', 'prio-mark');
+      mark.setAttribute('aria-hidden', 'true');
+      priority.append(mark, document.createTextNode('Высокий'));
+    } else priority.append(document.createTextNode((task.priority || 'не указан').toLowerCase()));
+    due.append(priority);
+    main.append(due);
+    if (!['Выполнено', 'Отменено'].includes(task.status)) main.append(cardActions(task));
+    box.append(main);
     return box;
   }
   function cardActions(task) {
@@ -338,13 +386,13 @@
   }
   function renderRegistry() {
     const list = applyFilters(rows, byId('registryFilters'));
-    fill(byId('registryList'), list);
+    fill(byId('registryList'), list, 'pick');
     byId('registryCount').textContent = 'Найдено: ' + list.length;
     byId('liveJournal').hidden = true;
   }
   function renderDistribution() {
     const list = applyFilters(rows.filter(task => !['Выполнено', 'Отменено'].includes(task.status)), byId('distributeFilters'));
-    fill(byId('distributeList'), list);
+    fill(byId('distributeList'), list, 'pick');
     byId('distributeCount').textContent = 'Найдено: ' + list.length;
     if (loadError) {
       byId('distributeNote').hidden = false;
@@ -356,6 +404,190 @@
     renderMine();
     renderRegistry();
     renderDistribution();
+    syncRouteBar();
+  }
+  function syncRouteBar() {
+    const bar = byId('routeBar');
+    if (!bar) return;
+    const count = selected.size;
+    const onRoute = byId('view-route') && !byId('view-route').hidden;
+    bar.hidden = count < 1 || onRoute || (cabinetRole !== 'admin' && cabinetRole !== 'rep');
+    byId('routeAppend').textContent = 'Добавить в маршрут (' + count + ')';
+    document.body.classList.toggle('route-picking', !bar.hidden);
+  }
+  function selectedTasks() {
+    return [...selected].map(id => rows.find(task => task.id === id)).filter(Boolean);
+  }
+  function taskLine(task) {
+    return [task.principal, task.place, task.caseNo].filter(Boolean).join(' · ') || task.id;
+  }
+  async function openNewRoute() {
+    const tasks = selectedTasks();
+    if (!tasks.length) return;
+    routeReturn = byId('view-distribute') && !byId('view-distribute').hidden ? 'distribute' : 'registry';
+    routeDraft = { id: '', date: moscowDay(0), executor: '', items: tasks.map(task => ({ id: task.id, title: taskLine(task) })) };
+    await showRoute();
+  }
+  async function openAddRoute() {
+    routeReturn = byId('view-distribute') && !byId('view-distribute').hidden ? 'distribute' : 'registry';
+    const note = byId('routePickNote');
+    const list = byId('routePickList');
+    byId('routePick').hidden = false;
+    note.textContent = 'Загружаю маршруты…';
+    list.replaceChildren();
+    try {
+      const routes = await window.cabinetRpc('listRoutes');
+      const items = Array.isArray(routes) ? routes : [];
+      note.textContent = items.length ? 'Выберите маршрут. Новые задания встанут в конец.' : 'Маршрутов пока нет.';
+      items.forEach(route => {
+        const button = node('button', ru(route.date) + ' · ' + route.executor + ' · ' + (route.taskIds || []).length, 'route-pick-item');
+        button.type = 'button';
+        button.addEventListener('click', () => chooseRoute(route));
+        list.append(button);
+      });
+    } catch (error) {
+      note.textContent = error.message || 'Маршруты недоступны.';
+    }
+  }
+  function chooseRoute(route) {
+    byId('routePick').hidden = true;
+    const have = new Set(route.taskIds || []);
+    const items = (route.taskIds || []).map(id => {
+      const task = rows.find(item => item.id === id);
+      return { id, title: task ? taskLine(task) : id };
+    });
+    selectedTasks().forEach(task => {
+      if (have.has(task.id)) return;
+      have.add(task.id);
+      items.push({ id: task.id, title: taskLine(task) });
+    });
+    routeDraft = { id: route.id, date: route.date, executor: route.executor, items };
+    showRoute();
+  }
+  async function showRoute() {
+    byId('routeNote').hidden = true;
+    byId('routeHeading').textContent = routeDraft.id ? 'Маршрут ' + routeDraft.id : 'Новый маршрут';
+    byId('routeSave').textContent = routeDraft.id ? 'Сохранить маршрут' : 'Сформировать маршрут';
+    byId('routeDate').value = routeDraft.date || moscowDay(0);
+    await fillExecutors(routeDraft.executor);
+    paintRoute();
+    showView('route', activeLabel);
+    syncRouteBar();
+  }
+  async function fillExecutors(current) {
+    const select = byId('routeExecutor');
+    select.replaceChildren();
+    const empty = node('option', 'Выберите исполнителя');
+    empty.value = '';
+    select.append(empty);
+    let people = [];
+    try { people = await window.cabinetRpc('listExecutors'); }
+    catch (error) {
+      byId('routeNote').hidden = false;
+      byId('routeNote').textContent = error.message || 'Список исполнителей недоступен.';
+    }
+    const groups = ['Первая в списке', 'Помощник', 'Представитель'];
+    const titles = { 'Первая в списке': 'Первая в списке', 'Помощник': 'Помощники', 'Представитель': 'Представители' };
+    groups.forEach(group => {
+      const members = (people || []).filter(person => person.group === group);
+      if (!members.length) return;
+      const block = document.createElement('optgroup');
+      block.label = titles[group];
+      members.forEach(person => {
+        const option = node('option', person.name);
+        option.value = person.name;
+        block.append(option);
+      });
+      select.append(block);
+    });
+    if ([...select.options].some(option => option.value === current)) select.value = current;
+  }
+  function paintRoute() {
+    const list = byId('routeList');
+    list.replaceChildren();
+    routeDraft.items.forEach((item, index) => {
+      const row = node('li', null, 'route-item');
+      row.dataset.id = item.id;
+      row.append(node('span', String(index + 1), 'route-no'));
+      const handle = node('button', '⋮⋮', 'route-handle');
+      handle.type = 'button';
+      handle.setAttribute('aria-label', 'Перетащить');
+      const title = node('span', item.title, 'route-title');
+      const up = node('button', '↑', 'route-step');
+      const down = node('button', '↓', 'route-step');
+      up.type = 'button';
+      down.type = 'button';
+      up.setAttribute('aria-label', 'Выше');
+      down.setAttribute('aria-label', 'Ниже');
+      up.disabled = index === 0;
+      down.disabled = index === routeDraft.items.length - 1;
+      up.addEventListener('click', () => moveRoute(index, -1));
+      down.addEventListener('click', () => moveRoute(index, 1));
+      row.append(handle, title, up, down);
+      list.append(row);
+    });
+    bindRouteDrag(list);
+  }
+  function moveRoute(index, delta) {
+    const next = index + delta;
+    if (next < 0 || next >= routeDraft.items.length) return;
+    const [item] = routeDraft.items.splice(index, 1);
+    routeDraft.items.splice(next, 0, item);
+    paintRoute();
+  }
+  function bindRouteDrag(list) {
+    let drag = null;
+    list.onpointerdown = event => {
+      const handle = event.target.closest('.route-handle');
+      if (!handle) return;
+      const item = handle.closest('.route-item');
+      drag = item;
+      item.classList.add('is-dragging');
+      item.setPointerCapture(event.pointerId);
+    };
+    list.onpointermove = event => {
+      if (!drag) return;
+      const rows = [...list.querySelectorAll('.route-item')];
+      const target = rows.find(row => {
+        const box = row.getBoundingClientRect();
+        return row !== drag && event.clientY < box.top + box.height / 2;
+      });
+      if (target) list.insertBefore(drag, target);
+      else list.append(drag);
+      [...list.querySelectorAll('.route-no')].forEach((badge, index) => { badge.textContent = String(index + 1); });
+    };
+    list.onpointerup = list.onpointercancel = () => {
+      if (!drag) return;
+      drag.classList.remove('is-dragging');
+      drag = null;
+      const order = [...list.querySelectorAll('.route-item')].map(row => row.dataset.id);
+      routeDraft.items.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      paintRoute();
+    };
+  }
+  async function saveRoute() {
+    const note = byId('routeNote');
+    const button = byId('routeSave');
+    button.disabled = true;
+    note.hidden = false;
+    note.textContent = 'Записываю маршрут…';
+    try {
+      const saved = await window.cabinetRpc('saveRoute', {
+        routeId: routeDraft.id,
+        date: byId('routeDate').value,
+        executor: byId('routeExecutor').value,
+        taskIds: routeDraft.items.map(item => item.id)
+      });
+      note.textContent = 'Маршрут ' + (saved.id || '') + ' записан.';
+      selected.clear();
+      loaded = false;
+      await refresh();
+      showView(routeReturn, routeReturn === 'distribute' ? 'Распределение на день' : 'Реестр заданий');
+    } catch (error) {
+      note.textContent = error.message || 'Не удалось записать маршрут.';
+    } finally {
+      button.disabled = false;
+    }
   }
   async function loadRefs() {
     if (!stations.length) {
@@ -411,6 +643,7 @@
   }
   function showView(view, label) {
     for (const item of MENU) byId('view-' + item.view).hidden = true;
+    if (byId('view-route')) byId('view-route').hidden = true;
     byId('view-' + view).hidden = false;
     activeLabel = label || activeLabel;
     for (const button of byId('sidenav').querySelectorAll('.nav-btn')) {
@@ -686,6 +919,14 @@
     });
     byId('openJournal').addEventListener('click', () => showView('registry', 'Реестр заданий'));
     if (byId('approveDay')) byId('approveDay').addEventListener('click', () => { approveDay(); });
+    byId('routeCreate').addEventListener('click', () => { openNewRoute(); });
+    byId('routeAppend').addEventListener('click', () => { openAddRoute(); });
+    byId('routePickClose').addEventListener('click', () => { byId('routePick').hidden = true; });
+    byId('routeBack').addEventListener('click', () => {
+      showView(routeReturn, routeReturn === 'distribute' ? 'Распределение на день' : 'Реестр заданий');
+      syncRouteBar();
+    });
+    byId('routeSave').addEventListener('click', () => { saveRoute(); });
   }
   function defaultView(role) {
     if (role === 'admin') return ['summary', 'Сводка'];
@@ -721,6 +962,9 @@
     activeLabel = '';
     loaded = false;
     rows = [];
+    selected.clear();
+    document.body.classList.remove('route-picking');
+    if (byId('routeBar')) byId('routeBar').hidden = true;
     restoreBanner();
   };
 })();

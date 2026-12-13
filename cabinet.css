@@ -632,27 +632,73 @@ fieldset.plain { margin-top: 0.8rem; }
   border-radius: 14px;
 }
 
-.task-card .pills { gap: 0.28rem; margin-bottom: 0.28rem; }
+.task-card.is-selectable {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
 
-.task-card .pill {
-  padding: 0.12rem 0.7rem;
-  color: #0a9cf5;
+.card-main { flex: 1; min-width: 0; }
+
+.card-check {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  margin: 0;
+}
+
+.card-check input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  padding: 0;
+  accent-color: #0a9cf5;
+}
+
+.task-card .pills { gap: 0.35rem; margin-bottom: 0.35rem; }
+
+.task-card .pill,
+.task-card .card-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.72rem;
   font-size: 0.82rem;
   font-weight: 700;
-  background: rgba(10, 156, 245, 0.16);
+  line-height: 1.2;
   border-radius: 999px;
 }
 
-.task-card .pill.quiet {
-  color: var(--text);
-  font-weight: 650;
-  background: transparent;
+.task-card .pill {
+  color: #0a9cf5;
+  background: rgba(10, 156, 245, 0.16);
 }
 
-.card-status {
-  color: var(--text);
-  font-weight: 700;
-  background: none;
+.task-card .pill.quiet,
+.task-card .card-status {
+  color: #2c2c2e;
+  background: #ececf1;
+}
+
+.task-card .card-status.is-done { color: #0e7a3a; background: #d9f5e4; }
+.task-card .card-status.is-cancel { color: #c41818; background: #fde0de; }
+.task-card .card-status.is-pause { color: #6a4b00; background: #fff1c2; }
+
+.prio-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.05rem;
+  height: 1.05rem;
+  margin: 0 0.28rem 0 0.15rem;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+  background: #e02323;
+  border-radius: 50%;
+  vertical-align: -0.12em;
 }
 
 .card-top { margin: 0.2rem 0 0.08rem; line-height: 1.35; }
@@ -727,6 +773,103 @@ fieldset.plain { margin-top: 0.8rem; }
 #registryCount,
 #distributeCount { margin: 0 0 0.35rem; font-size: 0.85rem; }
 
+.route-bar {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  max-width: calc(100vw - 2rem);
+}
+
+.route-bar button { width: auto; }
+
+body.route-picking .shell-main { padding-bottom: 5.2rem; }
+
+.route-fields {
+  display: grid;
+  grid-template-columns: minmax(10rem, 14rem) minmax(12rem, 1fr);
+  gap: 0.7rem;
+  margin: 0.4rem 0 0.8rem;
+}
+
+.route-list { margin: 0; padding: 0; list-style: none; }
+
+.route-item {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.65rem;
+  background: #fff;
+  border: 1px solid rgba(60, 60, 67, 0.08);
+  border-radius: 14px;
+}
+
+.route-item.is-dragging { box-shadow: var(--shadow); }
+
+.route-no {
+  flex: none;
+  width: 1.6rem;
+  color: #0870b8;
+  font-weight: 700;
+  text-align: center;
+}
+
+.route-handle,
+.route-step {
+  flex: none;
+  width: 2.1rem;
+  min-height: 2.1rem;
+  padding: 0;
+  background: #f2f2f7;
+  border-radius: 8px;
+}
+
+.route-title { flex: 1; min-width: 0; font-weight: 650; }
+
+.route-save-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.route-save-row button { width: auto; }
+
+.route-pick {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(44, 44, 46, 0.28);
+}
+
+.route-pick-card {
+  width: min(28rem, 100%);
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1rem;
+  background: #fff;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+
+.route-pick-item {
+  justify-content: flex-start;
+  width: 100%;
+  margin-top: 0.4rem;
+  background: #fff;
+  border: 1px solid #e1e1e6;
+  border-radius: 12px;
+}
+
 @media (max-width: 800px) {
   body.cabinet-open .menu-toggle { display: inline-flex; width: auto; }
   .shell { grid-template-columns: 1fr; padding-top: 0.5rem; }
@@ -739,5 +882,8 @@ fieldset.plain { margin-top: 0.8rem; }
     flex: 1 1 calc(50% - 0.35rem);
     white-space: nowrap;
   }
+  .route-fields { grid-template-columns: 1fr; }
+  .route-bar { right: 0.6rem; bottom: 0.6rem; left: 0.6rem; }
+  .route-bar button { flex: 1 1 9rem; }
   .case-edit .wide { grid-column: auto; }
 }

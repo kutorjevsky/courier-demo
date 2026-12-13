@@ -64,3 +64,18 @@ const safeJoin=s.lookupFromTables_(contracts,strayCases,strayAuth,'13622',ivanov
 assert.equal(safeJoin.cases.length,0);assert.equal(safeJoin.authority.authorityId,undefined);assert.equal(linked.cases[0].agency,'Примерный суд');assert.equal(linked.cases[0].caseRef,'А40-1/2026');
 assert.equal(s.lookupFromTables_(contracts,noCases,table(authHeaders,[]),'999',ivanov,'2026-12-13').found,false);
 console.log('PASS: unified contract lookup');
+assert.equal(JSON.stringify(s.partySurnames_('Иванов Пётр, Петров\nИванов')), JSON.stringify(['Иванов','Петров']));
+const task={contract:'13622', rep:'', lawyer:'Сидоров'};
+s.applyContractParties_(task, ['','13622/П','','','Юрист Пример','Орлова Анна'], { 'Представитель':5, 'Юрист':4 });
+assert.equal(task.rep,'Орлова Анна');assert.equal(task.lawyer,'Сидоров');
+const people=s.executorsFromValues_([[2,'Кузнецова','Представитель','да'],[1,'Смирнов','Помощник','да'],[3,'Архивный','Помощник','нет']]);
+assert.equal(JSON.stringify(people.map(item=>item.name)), JSON.stringify(['Смирнов','Кузнецова']));
+assert.equal(s.nextRouteId_([[ '', 'З-1', 1, 'Смирнов', 'М-000002', 'Иванов', '2026-12-14 10:00' ]]), 'М-000003');
+assert.equal(s.routeStatus_('Новое'), 'Распределено');
+assert.equal(s.routeStatus_('Выполнено'), 'Выполнено');
+const built=s.buildRouteSave_([[ '2026-12-14', 'З-9', 1, 'Смирнов', 'М-000001', 'Иванов', '2026-12-14 09:00' ]], {routeId:'', date:'2026-12-15', executor:'Кузнецова', taskIds:['З-1','З-2'], actor:'Иванов', when:'2026-12-15 11:00'});
+assert.equal(built.routeId,'М-000002');assert.equal(built.rows.length,3);assert.equal(built.rows[2][2],2);assert.equal(built.rows[0][4],'М-000001');
+const replaced=s.buildRouteSave_(built.rows, {routeId:'М-000002', date:'2026-12-15', executor:'Кузнецова', taskIds:['З-2','З-1'], actor:'Петров', when:'2026-12-15 12:00'});
+assert.equal(replaced.rows.length,3);assert.equal(replaced.rows[1][1],'З-2');assert.equal(replaced.rows[1][5],'Иванов');
+assert.throws(()=>s.saveRoute_({role:'courier',email:'helper@example.test'}, {}), /маршрут/);
+console.log('PASS: route order, executors, contract surnames');

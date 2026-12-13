@@ -125,6 +125,9 @@ function doPost(e) {
     else if (method === 'lookupContract') data = lookupRegistryContract_(user,args[0]);
     else if (method === 'searchAgencies') data = searchRegistryAgencies_(user,args[0],args[1]);
     else if (method === 'listCourts') data = listCourts_(user);
+    else if (method === 'listExecutors') data = listExecutors_(user);
+    else if (method === 'listRoutes') data = listRoutes_(user);
+    else if (method === 'saveRoute') data = saveRoute_(user, args[0] || {});
     else if (method === 'listTasks') data = listTasks(user, args);
     else if (method === 'createTask') data = createTask(user, args[0] || {});
     else if (method === 'updateTask') data = updateTask(user, args[0] || {});
@@ -162,7 +165,7 @@ function whoami(user) {
 function listTasks(user, args) {
   var scope = String(args[0] || '');
   var sheet = taskSheet();
-  var tasks = readTasks(sheet).filter(function (task) { return taskVisible(user, task, scope); });
+  var tasks = enrichTasks_(readTasks(sheet).filter(function (task) { return taskVisible(user, task, scope); }));
   var people = user.role === 'admin' ? readUsers().filter(function (item) { return item.active; }) : [];
   return {
     registry: true,
@@ -788,4 +791,162 @@ function autoAuthority_(rows, today) {
   return {authorityCheck:unique.size>1?'В реестре несколько действующих доверенностей. Секретарь уточнит подходящую.':
     rows.length?'Не найден однозначный действующий оригинал. Задание можно сохранить; доверенность уточнит секретарь.':
     'По договору нет связанной доверенности. Задание можно сохранить; доверенность добавит секретарь.'};
+}
+var ROUTE_HEADERS_ = ['Дата', 'ID задания', 'Порядковый номер', 'Исполнитель', 'ID маршрута', 'Создал', 'Создано'];
+var EXECUTOR_HEADERS_ = ['Порядок', 'ФИО', 'Группа', 'Активен'];
+function routeRole_(user) {
+  if (user.role !== 'admin' && user.role !== 'rep') throw new Error('Недоступно: маршрут формирует секретарь или администратор.');
+}
+function routesBook_() {
+  var id = PropertiesService.getScriptProperties().getProperty('ROUTES_SHEET_ID');
+  if (!id) throw new Error('Реестр маршрутов не подключён.');
+  return SpreadsheetApp.openById(id);
+}
+function partySurnames_(value) {
+  var seen = {};
+  return String(value || '').split(/[,;\n]+/).map(function(part) {
+    return String(part || '').trim().split(/\s+/)[0] || '';
+  }).filter(function(name) {
+    if (!name || seen[name]) return false;
+    seen[name] = true;
+    return true;
+  }).slice(0, 4);
+}
+function applyContractParties_(task, row, map) {
+  if (!task.rep) task.rep = col_(row, map, 'Представитель');
+  if (!task.lawyer) task.lawyer = col_(row, map, 'Юрист');
+  return task;
+}
+function enrichTasks_(tasks) {
+  var pending = tasks.filter(function(task) { return task.contract && (!task.rep || !task.lawyer); });
+  if (!pending.length) return tasks;
+  var table;
+  try { table = sheetTable_(namedSheet_(contractsBook_(), 'Договоры')); }
+  catch (error) { return tasks; }
+  if (table.map['Номер договора'] == null) return tasks;
+  var byKey = {};
+  table.rows.forEach(function(row) {
+    var key = contractKey_(col_(row, table.map, 'Номер договора'));
+    if (key && !byKey[key]) byKey[key] = row;
+  });
+  pending.forEach(function(task) {
+    var row = byKey[contractKey_(task.contract)];
+    if (row) applyContractParties_(task, row, table.map);
+  });
+  return tasks;
+}
+function executorsFromValues_(rows) {
+  return rows.map(function(row) {
+    return {
+      order: Number(String(row[0] || '').replace(',', '.')) || 0,
+      name: String(row[1] || '').trim(),
+      group: String(row[2] || '').trim(),
+      active: activeValue(row[3])
+    };
+  }).filter(function(item) { return item.name && item.active; }).sort(function(a, b) {
+    return a.order - b.order || a.name.localeCompare(b.name, 'ru');
+  });
+}
+function readExecutors_() {
+  var sheet = getSheet_(routesBook_(), 'Исполнители', EXECUTOR_HEADERS_);
+  if (sheet.getLastRow() < 2) return [];
+  return executorsFromValues_(sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getDisplayValues());
+}
+function listExecutors_(user) {
+  routeRole_(user);
+  return readExecutors_().map(function(item) { return { name: item.name, group: item.group }; });
+}
+function routeDay_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime()) && typeof Utilities !== 'undefined') {
+    return Utilities.formatDate(value, TZ, 'yyyy-MM-dd');
+  }
+  var textValue = String(value || '').trim();
+  var iso = textValue.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[0];
+  var ru = textValue.match(/^(\d{2})\.(\d{2})\.(\d{4})/);
+  return ru ? ru[3] + '-' + ru[2] + '-' + ru[1] : textValue;
+}
+function readRouteRows_() {
+  var sheet = getSheet_(routesBook_(), 'Маршруты', ROUTE_HEADERS_);
+  if (sheet.getLastRow() < 2) return [];
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues().filter(function(row) { return row[1] && row[4]; });
+}
+function listRoutes_(user) {
+  routeRole_(user);
+  var grouped = {};
+  readRouteRows_().forEach(function(row) {
+    var id = String(row[4]);
+    if (!grouped[id]) grouped[id] = { id: id, date: routeDay_(row[0]), executor: String(row[3] || ''), items: [] };
+    grouped[id].items.push({ order: Number(row[2]) || 0, taskId: String(row[1]) });
+  });
+  return Object.keys(grouped).map(function(id) {
+    var route = grouped[id];
+    route.items.sort(function(a, b) { return a.order - b.order; });
+    return { id: route.id, date: route.date, executor: route.executor, taskIds: route.items.map(function(item) { return item.taskId; }) };
+  });
+}
+function nextRouteId_(rows) {
+  var max = 0;
+  rows.forEach(function(row) {
+    var match = String(row[4] || '').match(/^М-(\d+)$/);
+    if (match) max = Math.max(max, Number(match[1]));
+  });
+  return 'М-' + String(max + 1).padStart(6, '0');
+}
+function routeStatus_(current) {
+  return current === 'Выполнено' || current === 'Отменено' ? current : 'Распределено';
+}
+function buildRouteSave_(existing, spec) {
+  var routeId = spec.routeId || nextRouteId_(existing);
+  var previous = existing.filter(function(row) { return String(row[4]) === routeId; });
+  var createdBy = previous.length ? previous[0][5] : spec.actor;
+  var createdAt = previous.length ? previous[0][6] : spec.when;
+  var kept = existing.filter(function(row) { return String(row[4]) !== routeId; });
+  var fresh = spec.taskIds.map(function(id, index) {
+    return [spec.date, id, index + 1, spec.executor, routeId, createdBy, createdAt];
+  });
+  return { routeId: routeId, rows: kept.concat(fresh) };
+}
+function saveRoute_(user, payload) {
+  routeRole_(user);
+  var date = isoDay_(payload.date, 'Дата');
+  var executor = text(payload.executor);
+  if (!readExecutors_().some(function(item) { return item.name === executor; })) throw new Error('Укажите исполнителя из списка.');
+  var taskIds = [];
+  (Array.isArray(payload.taskIds) ? payload.taskIds : []).forEach(function(id) {
+    var clean = text(id);
+    if (clean && taskIds.indexOf(clean) < 0) taskIds.push(clean);
+  });
+  if (!taskIds.length || taskIds.length > 80) throw new Error('Заполните маршрут: выберите задания.');
+  var routeId = text(payload.routeId || '');
+  if (routeId && !/^М-\d{6}$/.test(routeId)) throw new Error('Некорректный маршрут.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    var taskSheetRef = taskSheet();
+    taskIds.forEach(function(id) {
+      var found = findRow(taskSheetRef, id);
+      if (!found || !taskVisible(user, found.task, 'all')) throw new Error('Задание не найдено или недоступно.');
+      if (found.task.status === 'Выполнено' || found.task.status === 'Отменено') return;
+      var status = routeStatus_(found.task.status);
+      if (status === found.task.status && found.task.assignedDate === date) return;
+      var values = found.values.slice();
+      values[20] = status;
+      values[22] = date;
+      values[29] = stamp() + ', ' + actor(user);
+      taskSheetRef.getRange(found.row, 21, 1, 3).setValues([[values[20], values[21], values[22]]]);
+      taskSheetRef.getRange(found.row, 30, 1, 1).setValues([[values[29]]]);
+    });
+    var sheet = getSheet_(routesBook_(), 'Маршруты', ROUTE_HEADERS_);
+    var existing = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues() : [];
+    var built = buildRouteSave_(existing.filter(function(row) { return row[1] || row[4]; }), {
+      routeId: routeId, date: date, executor: executor, taskIds: taskIds, actor: actor(user), when: stamp()
+    });
+    if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).clearContent();
+    if (built.rows.length) sheet.getRange(2, 1, built.rows.length, 7).setValues(built.rows);
+    SpreadsheetApp.flush();
+    return { id: built.routeId, date: date, executor: executor };
+  } finally {
+    lock.releaseLock();
+  }
 }
