@@ -366,21 +366,52 @@
     for(const id of ['regContract','regWhere','regCaseChoice']) byId(id).required = court;
     byId('regPlace').required = picked && !court;
   }
+  function setEdit(id, value) { byId(id).value = value || ''; }
+  function authorityWarning(auth) {
+    if (!auth) return '';
+    const check = String(auth.authorityCheck || '');
+    const sub = String(auth.authoritySubstitution || '');
+    if (/нет связанн|не найден однозначн/i.test(check)) return check;
+    const parts = [];
+    if (/истекл/i.test(check)) parts.push('Доверенность истекла.');
+    if (/без права/i.test(check) || /^нет/i.test(sub)) parts.push('Без права передоверия.');
+    if (auth.authorityHolder && parts.length) parts.push('Кому выдана: ' + auth.authorityHolder);
+    return parts.join(' ');
+  }
   function showSelectedCase() {
-    const chosen=lookupData?.cases.find(item=>item.key===byId('regCaseChoice').value);
-    const auth=lookupData?.authority;
-    byId('regCaseSummary').textContent = chosen ? [
-      chosen.principal && 'Доверитель: '+chosen.principal, chosen.agency, chosen.caseRef,
-      chosen.judge && 'Судья: '+chosen.judge, chosen.room && 'Зал: '+chosen.room,
-      chosen.address || 'Адрес в справочнике не подтверждён',
-      chosen.claimants && 'Истцы: '+chosen.claimants, chosen.respondents && 'Ответчики: '+chosen.respondents,
-      auth?.authorityScope, auth?.authoritySubstitution && 'Передоверие: '+auth.authoritySubstitution,
-      auth?.authorityCheck
-    ].filter(Boolean).join(' · ') : '';
+    const chosen = lookupData?.cases.find(item => item.key === byId('regCaseChoice').value);
+    const block = byId('regCaseEdit');
+    const banner = byId('regAuthority');
+    if (!chosen) {
+      block.hidden = true;
+      banner.hidden = true;
+      banner.textContent = '';
+      return;
+    }
+    block.hidden = false;
+    byId('regCaseSummary').textContent = '';
+    setEdit('regEditPrincipal', chosen.principal);
+    setEdit('regEditCourt', chosen.agency);
+    setEdit('regEditAddress', chosen.address);
+    setEdit('regEditCaseNo', chosen.caseRef);
+    setEdit('regEditJudge', chosen.judge);
+    setEdit('regEditHall', chosen.room);
+    setEdit('regEditClaimants', chosen.claimants);
+    setEdit('regEditRespondents', chosen.respondents);
+    const lawyer = chosen.lawyer || lookupData.lawyer || '';
+    const representative = chosen.representative || lookupData.representative || '';
+    setEdit('regEditLawyer', lawyer);
+    setEdit('regEditRepresentative', representative);
+    byId('regEditLawyerWrap').hidden = !lawyer;
+    byId('regEditRepWrap').hidden = !representative;
+    const warning = authorityWarning(lookupData.authority);
+    banner.hidden = !warning;
+    banner.textContent = warning;
   }
   async function findContract() {
     const tag=++lookupSerial, field=byId('regContract'), button=byId('regFindContract');
     lookupData=null;options(byId('regCaseChoice'),[['','Выберите дело']]);
+    byId('regCaseEdit').hidden=true;byId('regAuthority').hidden=true;byId('regAuthority').textContent='';
     byId('regCaseSummary').textContent='Ищу договор…';button.disabled=true;
     try {
       const data=await window.cabinetRpc('lookupContract',field.value.trim());
@@ -445,7 +476,7 @@
     const payload = {
       placeType: byId('regPlaceType').value,
       contract: byId('regContract').value,
-      place: byId('regPlace').value,
+      place: byId('regCaseEdit').hidden ? byId('regPlace').value : byId('regEditCourt').value,
       caseKey: byId('regCaseChoice').value,
       agencyId: agencies.some(x=>x.id===byId('regAgency').value) ? byId('regAgency').value : '',
       where: byId('regWhere').value,
@@ -457,6 +488,18 @@
       appointmentAt: byId('regWhen').value,
       priority: byId('regPriority').value
     };
+    if (!byId('regCaseEdit').hidden) Object.assign(payload, {
+      place: byId('regEditCourt').value,
+      principal: byId('regEditPrincipal').value,
+      address: byId('regEditAddress').value,
+      caseNo: byId('regEditCaseNo').value,
+      judge: byId('regEditJudge').value,
+      hall: byId('regEditHall').value,
+      claimants: byId('regEditClaimants').value,
+      respondents: byId('regEditRespondents').value,
+      lawyer: byId('regEditLawyer').value,
+      representative: byId('regEditRepresentative').value
+    });
     byId('regSave').disabled = true;
     note.textContent = 'Сохраняю задание…';
     try {

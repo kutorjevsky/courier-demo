@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мобильный помощник · LEVEL</title>
-<link rel="stylesheet" href="/cabinet.css?v=6">
+<link rel="stylesheet" href="/cabinet.css?v=7">
 </head>
 <body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><p class="brand">LEVEL</p><h1>Кабинет помощника</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
 <div id="shell" class="shell" hidden>
@@ -55,10 +55,23 @@
 <form id="registryForm">
 <label>Тип места<select id="regPlaceType" required></select></label>
 <div id="regCourtFields" hidden>
-<label>Номер договора<input id="regContract" maxlength="70" autocomplete="off"></label>
-<button type="button" id="regFindContract">Найти договор</button>
+<label>Номер договора (только числовая часть, без суффикса «/П/13»)<input id="regContract" maxlength="70" autocomplete="off"></label>
+<button type="button" id="regFindContract" class="primary">Найти договор</button>
 <label>Карточка дела<select id="regCaseChoice"></select></label>
 <p id="regCaseSummary" class="lead" role="status" aria-live="polite"></p>
+<p id="regAuthority" class="authority-warn" hidden role="status"></p>
+<div id="regCaseEdit" class="case-edit" hidden>
+<label>Доверитель<input id="regEditPrincipal" maxlength="350" autocomplete="off"></label>
+<label>Суд<input id="regEditCourt" maxlength="350" autocomplete="off"></label>
+<label class="wide">Адрес<input id="regEditAddress" maxlength="350" autocomplete="off"></label>
+<label>Номер дела<input id="regEditCaseNo" maxlength="160" autocomplete="off"></label>
+<label>Судья<input id="regEditJudge" maxlength="200" autocomplete="off"></label>
+<label>Зал<input id="regEditHall" maxlength="80" autocomplete="off"></label>
+<label class="wide">Истцы<input id="regEditClaimants" maxlength="1000" autocomplete="off"></label>
+<label class="wide">Ответчики<input id="regEditRespondents" maxlength="1000" autocomplete="off"></label>
+<label id="regEditLawyerWrap">Юрист<input id="regEditLawyer" maxlength="200" autocomplete="off"></label>
+<label id="regEditRepWrap">Представитель<input id="regEditRepresentative" maxlength="200" autocomplete="off"></label>
+</div>
 <label>Где дело<select id="regWhere"></select></label>
 </div>
 <div id="regOfficeFields" hidden>

@@ -131,7 +131,7 @@ function doPost(e) {
     else throw new Error('Неизвестный метод.');
     return respond({ ok: true, data: data });
   } catch (error) {
-    return respond({ ok: false, error: error && /^(Запрос|Нет доступа|Недоступно|Войдите|Вход|Проверьте|Некоррект|Неизвестный|Задание|Заполните|Недопустим|Укажите|Реестр|Назначать|Только|Срок|Сначала|Для суда|Сессия|Заголовки)/.test(error.message || '') ? error.message : 'Операция недоступна. Обратитесь к администратору.' });
+    return respond({ ok: false, error: error && /^(Запрос|Нет доступа|Недоступно|Войдите|Вход|Проверьте|Некоррект|Неизвестный|Задание|Заполните|Недопустим|Укажите|Реестр|Назначать|Только|Срок|Сначала|Для суда|Сессия|Заголовки|Поле)/.test(error.message || '') ? error.message : 'Операция недоступна. Обратитесь к администратору.' });
   }
 }
 
@@ -189,7 +189,6 @@ function createTask(user, payload) {
     if (type) office = matchAddress_(addressRows_(sourceBook_()), type, payload.place, payload.agencyId);
     if (payload.agencyId && !office.name) throw new Error('Укажите орган из справочника.');
   }
-  var place = requiredText(court ? caseItem.agency : office.name || payload.place, 'Суд или орган');
   var categories = categoryList(payload.categories || payload.category);
   var details = requiredText(payload.details, 'Суть');
   if (details.length > 6001) throw new Error('Суть задания должна быть не длиннее 6000 символов.');
@@ -205,20 +204,22 @@ function createTask(user, payload) {
   try {
     var id = nextId(sheet);
     var now = stamp();
-    var representative = user.surname;
+    var representative = hasOwn_(payload, 'representative') && text(payload.representative) ? limited_(payload.representative, 200, 'Представитель') : user.surname;
+    var courtName = hasOwn_(payload, 'place') ? limited_(payload.place, 350, 'Суд или орган') : text(caseItem.agency);
+    var place = requiredText(court ? courtName : office.name || payload.place, 'Суд или орган');
     var row = blankRow();
     row[0] = id;
     row[1] = now;
     row[2] = user.email;
     row[3] = representative;
-    row[4] = text(caseItem.lawyer);
+    row[4] = picked_(payload, 'lawyer', caseItem.lawyer, 200, 'Юрист');
     row[5] = court ? text(lookupResult.contract) : text(payload.contract);
     row[6] = placeType;
     row[7] = place;
-    row[8] = text(court ? caseItem.address : office.address);
-    row[10] = text(caseItem.judge);
-    row[11] = text(caseItem.room);
-    row[12] = text(caseItem.caseRef);
+    row[8] = court ? picked_(payload, 'address', caseItem.address, 350, 'Адрес') : text(office.address);
+    row[10] = picked_(payload, 'judge', caseItem.judge, 200, 'Судья');
+    row[11] = picked_(payload, 'hall', caseItem.room, 80, 'Зал');
+    row[12] = picked_(payload, 'caseNo', caseItem.caseRef, 160, 'Номер дела');
     row[13] = where;
     row[14] = categories.join(', ');
     row[15] = details;
@@ -228,7 +229,7 @@ function createTask(user, payload) {
     row[19] = priority;
     row[20] = 'Новое';
     row[29] = now + ', ' + actor(user);
-    [caseItem.principal,caseItem.client,caseItem.claimants,caseItem.respondents,caseItem.others,caseItem.caseUrl,authority.authorityScope,authority.authoritySubstitution,authority.authorityCheck,caseItem.key].forEach(function(v,i){row[30+i]=text(v);});
+    [picked_(payload,'principal',caseItem.principal,350,'Доверитель'),picked_(payload,'client',caseItem.client,350,'Клиент'),picked_(payload,'claimants',caseItem.claimants,1000,'Истцы'),picked_(payload,'respondents',caseItem.respondents,1000,'Ответчики'),caseItem.others,caseItem.caseUrl,authority.authorityScope,authority.authoritySubstitution,authority.authorityCheck,caseItem.key].forEach(function(v,i){row[30+i]=text(v);});
     sheet.appendRow(row);
     SpreadsheetApp.flush();
     return { registry: true, id: id };
@@ -478,6 +479,15 @@ function text(value) {
   return /^[=+\-@]/.test(clean) ? "'" + clean : clean;
 }
 
+function hasOwn_(obj, key) { return Object.prototype.hasOwnProperty.call(obj || {}, key); }
+function limited_(value, max, label) {
+  var clean = text(value);
+  if (clean.length > max) throw new Error('Поле «' + label + '» длиннее ' + max + ' символов.');
+  return clean;
+}
+function picked_(payload, key, fallback, max, label) {
+  return hasOwn_(payload, key) ? limited_(payload[key], max, label) : text(fallback);
+}
 function requiredText(value, label) {
   var clean = text(value);
   if (!clean) throw new Error('Заполните поле «' + label + '».');
