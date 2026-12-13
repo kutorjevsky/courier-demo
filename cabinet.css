@@ -453,9 +453,11 @@ body.cabinet-open .topbar-inner { max-width: 1180px; }
 
 .task-line { margin: 0.2rem 0; }
 
+.pills { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-bottom: 0.35rem; }
+
 .pill {
-  display: inline-block;
-  margin: 0 0.35rem 0.45rem 0;
+  display: inline-flex;
+  margin: 0;
   padding: 0.16rem 0.7rem;
   color: #0870b8;
   font-size: 0.82rem;
@@ -491,7 +493,7 @@ body.cabinet-open .topbar-inner { max-width: 1180px; }
   body.cabinet-open .menu-toggle { display: inline-flex; width: auto; }
   .shell { grid-template-columns: 1fr; padding-top: 0.5rem; }
   .sidenav { display: none; position: static; }
-  .shell.nav-open .sidenav { display: flex; }
+  .shell.nav-open .sidenav { display: flex; flex-direction: column; }
   .filters,
   .day-columns { grid-template-columns: 1fr; }
 }

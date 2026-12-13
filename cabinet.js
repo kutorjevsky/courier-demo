@@ -108,7 +108,7 @@
   }
   function card(task, mode) {
     const box = node('div', null, 'task-row');
-    const pills = node('div');
+    const pills = node('div', null, 'pills');
     pills.append(node('span', task.category, 'pill'));
     pills.append(node('span', task.status, 'pill quiet'));
     box.append(pills);
