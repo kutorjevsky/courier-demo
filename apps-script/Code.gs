@@ -165,7 +165,8 @@ function whoami(user) {
 function listTasks(user, args) {
   var scope = String(args[0] || '');
   var sheet = taskSheet();
-  var tasks = enrichTasks_(readTasks(sheet).filter(function (task) { return taskVisible(user, task, scope); }));
+  var tasks = readTasks(sheet).filter(function (task) { return taskVisible(user, task, scope); });
+  if (user.role === 'admin') tasks = enrichTasks_(tasks);
   var people = user.role === 'admin' ? readUsers().filter(function (item) { return item.active; }) : [];
   return {
     registry: true,
@@ -795,7 +796,7 @@ function autoAuthority_(rows, today) {
 var ROUTE_HEADERS_ = ['Дата', 'ID задания', 'Порядковый номер', 'Исполнитель', 'ID маршрута', 'Создал', 'Создано'];
 var EXECUTOR_HEADERS_ = ['Порядок', 'ФИО', 'Группа', 'Активен'];
 function routeRole_(user) {
-  if (user.role !== 'admin' && user.role !== 'rep') throw new Error('Недоступно: маршрут формирует секретарь или администратор.');
+  if (user.role !== 'admin') throw new Error('Недоступно: маршруты формирует администратор.');
 }
 function routesBook_() {
   var id = PropertiesService.getScriptProperties().getProperty('ROUTES_SHEET_ID');
@@ -894,18 +895,52 @@ function nextRouteId_(rows) {
   return 'М-' + String(max + 1).padStart(6, '0');
 }
 function routeStatus_(current) {
-  return current === 'Выполнено' || current === 'Отменено' ? current : 'Распределено';
+  return ['Выполнено', 'Отменено', 'Приостановлено'].indexOf(current) >= 0 ? current : 'Распределено';
 }
-function buildRouteSave_(existing, spec) {
+function planRouteWrite_(existing, spec) {
   var routeId = spec.routeId || nextRouteId_(existing);
-  var previous = existing.filter(function(row) { return String(row[4]) === routeId; });
-  var createdBy = previous.length ? previous[0][5] : spec.actor;
-  var createdAt = previous.length ? previous[0][6] : spec.when;
-  var kept = existing.filter(function(row) { return String(row[4]) !== routeId; });
-  var fresh = spec.taskIds.map(function(id, index) {
-    return [spec.date, id, index + 1, spec.executor, routeId, createdBy, createdAt];
+  var byTask = new Map(), previous = [];
+  existing.forEach(function(row, index) {
+    if (String(row[4]) !== routeId) return;
+    var id = String(row[1] || '');
+    if (!id || byTask.has(id)) throw new Error('В маршруте есть неполная или повторная строка. Проверьте реестр.');
+    byTask.set(id, {row: index + 2, values: row});
+    previous.push(id);
   });
-  return { routeId: routeId, rows: kept.concat(fresh) };
+  if (spec.routeId && !previous.length) throw new Error('Маршрут не найден. Откройте список заново.');
+  if (previous.some(function(id) { return spec.taskIds.indexOf(id) < 0; })) {
+    throw new Error('В маршрут уже добавили другие задания. Откройте его заново.');
+  }
+  var first = previous.length ? byTask.get(previous[0]).values : null;
+  var plan = {routeId: routeId, existing: [], append: [], priorIds: previous};
+  spec.taskIds.forEach(function(id, index) {
+    var entry = byTask.get(id), source = entry ? entry.values : first;
+    var values = [spec.date, id, index + 1, spec.executor, routeId, source ? source[5] : spec.actor, source ? source[6] : spec.when];
+    if (!entry) plan.append.push(values);
+    else if (routeDay_(entry.values[0]) !== spec.date || Number(entry.values[2]) !== index + 1 || String(entry.values[3]) !== spec.executor) {
+      plan.existing.push({row: entry.row, values: values});
+    }
+  });
+  return plan;
+}
+function writeRoutePlan_(sheet, plan, lastRow) {
+  if (plan.append.length) {
+    var max = sheet.getMaxRows();
+    var missing = lastRow + plan.append.length - max;
+    if (missing > 0) sheet.insertRowsAfter(max, missing);
+    sheet.getRange(lastRow + 1, 1, plan.append.length, 7).setValues(plan.append);
+  }
+  plan.existing.sort(function(a,b) { return a.row - b.row; });
+  var batch = [];
+  function writeBatch() {
+    if (!batch.length) return;
+    sheet.getRange(batch[0].row, 1, batch.length, 7).setValues(batch.map(function(item) { return item.values; }));
+  }
+  plan.existing.forEach(function(item) {
+    if (batch.length && item.row !== batch[batch.length - 1].row + 1) { writeBatch(); batch = []; }
+    batch.push(item);
+  });
+  writeBatch();
 }
 function saveRoute_(user, payload) {
   routeRole_(user);
@@ -919,33 +954,58 @@ function saveRoute_(user, payload) {
   });
   if (!taskIds.length || taskIds.length > 80) throw new Error('Заполните маршрут: выберите задания.');
   var routeId = text(payload.routeId || '');
-  if (routeId && !/^М-\d{6}$/.test(routeId)) throw new Error('Некорректный маршрут.');
+  if (routeId && !/^М-\d{6,}$/.test(routeId)) throw new Error('Некорректный маршрут.');
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
   try {
+    var sheet = getSheet_(routesBook_(), 'Маршруты', ROUTE_HEADERS_);
+    var lastRow = sheet.getLastRow();
+    var existing = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 7).getValues() : [];
+    // A repeat of the same create request (network retry) updates the same route.
+    if (!routeId) {
+      var candidates = new Map();
+      existing.forEach(function(row) {
+        var key = String(row[4] || '');
+        if (!key) return;
+        if (!candidates.has(key)) candidates.set(key, []);
+        candidates.get(key).push(row);
+      });
+      candidates.forEach(function(rows, key) {
+        if (routeId || rows.length !== taskIds.length) return;
+        if (rows.slice().sort(function(a,b) { return Number(a[2])-Number(b[2]); }).every(function(row,i) {
+          return routeDay_(row[0]) === date && String(row[3]) === executor && String(row[1]) === taskIds[i];
+        })) routeId = key;
+      });
+    }
+    var now = stamp(), who = actor(user);
+    var plan = planRouteWrite_(existing, {routeId: routeId, date: date, executor: executor, taskIds: taskIds, actor: who, when: now});
     var taskSheetRef = taskSheet();
+    var updates = [];
+    // Validate every member and both books before modifying any row.
     taskIds.forEach(function(id) {
       var found = findRow(taskSheetRef, id);
-      if (!found || !taskVisible(user, found.task, 'all')) throw new Error('Задание не найдено или недоступно.');
-      if (found.task.status === 'Выполнено' || found.task.status === 'Отменено') return;
+      if (!found || !taskVisible(user, found.task, 'all')) throw new Error('Задание не найдено или недоступно: ' + id);
       var status = routeStatus_(found.task.status);
+      if (status !== 'Распределено') {
+        if (plan.priorIds.indexOf(id) < 0) throw new Error('Задание закрыто или приостановлено: ' + id);
+        return;
+      }
       if (status === found.task.status && found.task.assignedDate === date) return;
-      var values = found.values.slice();
-      values[20] = status;
-      values[22] = date;
-      values[29] = stamp() + ', ' + actor(user);
-      taskSheetRef.getRange(found.row, 21, 1, 3).setValues([[values[20], values[21], values[22]]]);
-      taskSheetRef.getRange(found.row, 30, 1, 1).setValues([[values[29]]]);
+      updates.push(found.row);
     });
-    var sheet = getSheet_(routesBook_(), 'Маршруты', ROUTE_HEADERS_);
-    var existing = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).getValues() : [];
-    var built = buildRouteSave_(existing.filter(function(row) { return row[1] || row[4]; }), {
-      routeId: routeId, date: date, executor: executor, taskIds: taskIds, actor: actor(user), when: stamp()
-    });
-    if (sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, 7).clearContent();
-    if (built.rows.length) sheet.getRange(2, 1, built.rows.length, 7).setValues(built.rows);
+    writeRoutePlan_(sheet, plan, lastRow);
     SpreadsheetApp.flush();
-    return { id: built.routeId, date: date, executor: executor };
+    try {
+      updates.forEach(function(row) {
+        taskSheetRef.getRange(row, 23).setValue(date);
+        taskSheetRef.getRange(row, 30).setValue(now + ', ' + who);
+        taskSheetRef.getRange(row, 21).setValue('Распределено');
+      });
+      SpreadsheetApp.flush();
+    } catch (error) {
+      throw new Error('Маршрут ' + plan.routeId + ' записан, но не все задания обновились. Откройте маршрут и повторите сохранение.');
+    }
+    return { id: plan.routeId, date: date, executor: executor };
   } finally {
     lock.releaseLock();
   }
