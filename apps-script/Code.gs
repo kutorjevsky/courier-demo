@@ -182,8 +182,14 @@ function createTask(user, payload) {
   if (court) {
     lookupResult = lookupRegistryContract_(user,payload.contract);
     caseItem = lookupResult.cases.find(function(c){return c.key === payload.caseKey;});
-    if (!caseItem || !caseItem.agency) throw new Error('Для суда выберите карточку дела по номеру договора.');
-    authority = lookupResult.authority;
+    if (lookupResult.found === false) throw new Error('Договор не найден или недоступен.');
+    if (lookupResult.cases.length) {
+      if (!caseItem || !caseItem.agency) throw new Error('Для суда выберите карточку дела по номеру договора.');
+    } else {
+      var manualCourt=requiredText(payload.place,'Суд или орган');
+      caseItem = {agency:manualCourt,address:matchAddress_(addressRows_(sourceBook_()),'court',manualCourt).address,lawyer:lookupResult.lawyer,principal:lookupResult.principals,client:lookupResult.client,key:''};
+    }
+    authority = lookupResult.authority || {};
   } else {
     var type = placeCode_(placeType);
     if (type) office = matchAddress_(addressRows_(sourceBook_()), type, payload.place, payload.agencyId);
@@ -540,9 +546,19 @@ function sourceBook_() {
 }
 function lookupRegistryContract_(user,raw) {
   if (!['admin','rep'].includes(user.role)) throw new Error('Недоступно: реестр договоров.');
-  if (user.role==='rep' && !user.registryName) throw new Error('Нет доступа к договорам: администратор должен связать аккаунт с реестром.');
-  var result=lookup_(sourceBook_(),contractNumber_(raw),user);
-  return {contract:result.contract,cases:result.cases,authority:autoAuthority_(result.authorities)};
+  return lookup_(contractsBook_(),contractNumber_(raw),user);
+}
+function contractsBook_() {
+  var props=PropertiesService.getScriptProperties();
+  var id=props.getProperty('CONTRACTS_SHEET_ID');
+  if (!id) {
+    try {
+      var conf=readConfig_(sourceBook_());
+      id=conf['CONTRACTS_SHEET_ID'] || conf['Реестр договоров: ID'];
+    } catch (_) { id=''; }
+  }
+  if (!id) fail_('Реестр договоров не настроен.');
+  return SpreadsheetApp.openById(id);
 }
 function searchRegistryAgencies_(user,place,query) {
   if (!['admin','rep'].includes(user.role)) throw new Error('Недоступно: справочник органов.');
@@ -553,14 +569,6 @@ function searchRegistryAgencies_(user,place,query) {
   var words=key.split(' ');
   return addressRows_(sourceBook_()).filter(function(r){return r.type===type && words.every(function(k){return addressKey_([r.name,r.locality].concat(r.aliases).join(' ')).includes(k);});}).slice(0,20).map(function(r){return {id:r.id,name:r.name,address:r.address,locality:r.locality};});
 }
-const AUTH_HEADERS_ = ["Номер договора","ID доверенности","Доверитель","Кому выдана","Реестровый номер","Последний день срока ISO","Открытая / закрытая по исходной","Право передоверия по исходной","Исходная доверенность","Передоверие","Происхождение данных","Что проверить"];
-const CASE_FIELDS_ = {
-  caseRef:'Номер дела',agency:'Суд',client:'Клиент',principal:'Доверители',
-  judge:'Судья',room:'Зал',claimants:'Истцы / заявители',respondents:'Ответчики',
-  caseStatus:'Статус дела',hearingDate:'Ближайшее заседание',hearingTime:'Время заседания',
-  uid:'УИД',instance:'Инстанция',others:'Иные участники',roomAsOf:'Дата заседания для зала',
-  caseUrl:'Ссылка на карточку'
-};
 function contractNumber_(v) {
   if (typeof v !== 'string') fail_('Укажите номер договора.');
   const result = v.replace(/^\s*№\s*/,'').normalize('NFKC').toUpperCase().replace(/\s+/g,'');
@@ -568,6 +576,11 @@ function contractNumber_(v) {
   return result;
 }
 function compact_(v) { return String(v || '').replace(/^\s*№\s*/,'').normalize('NFKC').toUpperCase().replace(/\s+/g,''); }
+function contractKey_(v) {
+  var compact=compact_(v);
+  var digits=compact.match(/^(\d+)(?:\/П)?$/);
+  return digits ? digits[1] : compact;
+}
 
 function readConfig_(db) {
   const sh = getSheet_(db,'Источники',['Параметр','Значение']);
@@ -575,66 +588,141 @@ function readConfig_(db) {
   if (sh.getLastRow()>1) sh.getRange(2,1,sh.getLastRow()-1,2).getDisplayValues().forEach(x=>{conf[x[0]]=x[1];});
   return conf;
 }
-function lookup_(db, contract, user) {
-  const conf = readConfig_(db);
-  let reg;
-  try { reg = SpreadsheetApp.openById(conf['Реестр договоров: ID']).getSheetByName(conf['Реестр договоров: вкладка']); }
-  catch (_) { fail_('Реестр договоров недоступен.'); }
-  if (!reg || reg.getLastRow() < 1) fail_('Реестр договоров не настроен.');
-  const width=reg.getLastColumn();
-  const head=reg.getRange(1,1,1,width).getDisplayValues()[0].map(x=>x.trim());
-  const col=head.indexOf('Номер договора');
-  if (col<0 || ['Доверители','Суд','Номер дела'].some(h=>head.indexOf(h)<0)) fail_('Проверьте заголовки реестра договоров.');
-  const nums=reg.getLastRow()>1?reg.getRange(2,col+1,reg.getLastRow()-1,1).getDisplayValues():[];
-  const items = new Map();
-  nums.forEach(function(r,i) {
-    if (compact_(r[0])!==contract) return;
-    const row=reg.getRange(i+2,1,1,width).getDisplayValues()[0];
-    const representative = head.indexOf('Представитель по договору');
-    if (user.role !== 'admin' && (representative < 0 || !user.registryName || addressKey_(row[representative]) !== addressKey_(user.registryName))) return;
-    const c={};
-    const lawyer = head.indexOf('Юрист');
-    c.lawyer = lawyer < 0 ? '' : row[lawyer];
-    Object.keys(CASE_FIELDS_).forEach(function(k){const j=head.indexOf(CASE_FIELDS_[k]);c[k]=j<0?'':String(row[j]||'').trim();});
-    if (c.caseUrl && !/^https:\/\/[^\s]+$/i.test(c.caseUrl)) c.caseUrl='';
-    const identity=[c.caseRef,c.uid,c.agency,c.instance,c.principal,c.client].map(x=>x.trim()).join('\n');
-    const key=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,identity,Utilities.Charset.UTF_8)
-      .map(x=>('0'+((x+256)%256).toString(16)).slice(-2)).join('');
-    if (items.has(key) && JSON.stringify(items.get(key)) !== JSON.stringify(Object.assign({},c,{key:key}))) {
-      fail_('В реестре несколько несовпадающих записей об одном деле. Нужна сверка.');
-    }
-    c.key=key;
-    items.set(key,c);
+function lookup_(book, contract, user) {
+  var found=lookupFromTables_(sheetTable_(namedSheet_(book,'Договоры')),sheetTable_(namedSheet_(book,'Дела')),sheetTable_(namedSheet_(book,'Доверенности')),contract,user);
+  if (!found.found) return found;
+  var addresses=[];
+  try { addresses=addressRows_(sourceBook_()); } catch (_) { addresses=[]; }
+  found.cases.forEach(function(item){ item.address=matchAddress_(addresses,'court',item.agency).address || ''; });
+  return found;
+}
+function namedSheet_(book, name) {
+  var sheet=book.getSheetByName(name);
+  if (!sheet) fail_('Проверьте заголовки реестра договоров.');
+  return sheet;
+}
+function sheetTable_(sheet) {
+  var width=sheet.getLastColumn();
+  if (!width || sheet.getLastRow()<1) fail_('Проверьте заголовки реестра договоров.');
+  var head=sheet.getRange(1,1,1,width).getDisplayValues()[0].map(function(x){return String(x||'').trim();});
+  var map={};
+  head.forEach(function(name,index){ if (name && map[name]==null) map[name]=index; });
+  var data=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,width).getDisplayValues():[];
+  return {map:map, rows:data};
+}
+function col_(row, map, name) { var index=map[name]; return index==null ? '' : String(row[index]||'').trim(); }
+function headerNamed_(map, exact, prefix) {
+  if (map[exact]!=null) return exact;
+  var names=Object.keys(map);
+  for (var i=0;i<names.length;i++) if (names[i].indexOf(prefix)===0) return names[i];
+  return '';
+}
+function requireCols_(map, names) {
+  if (names.some(function(name){return map[name]==null;})) fail_('Проверьте заголовки реестра договоров.');
+}
+function represents_(cell, surname) {
+  var wanted=addressKey_(surname);
+  if (!wanted) return false;
+  return String(cell||'').split(/[,;/|\n]+/).some(function(part){return addressKey_(part)===wanted;});
+}
+function dayKey_(value) {
+  var source=String(value||'').trim();
+  var iso=source.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[1]+'-'+iso[2]+'-'+iso[3];
+  var ru=source.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);
+  if (!ru) return '';
+  return ru[3]+'-'+('0'+ru[2]).slice(-2)+'-'+('0'+ru[1]).slice(-2);
+}
+function moscowToday_() {
+  return typeof Utilities!=='undefined' && Utilities.formatDate ? Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd') : '2026-12-13';
+}
+function caseKey_(identity) {
+  if (typeof Utilities!=='undefined' && Utilities.computeDigest) {
+    return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,identity,Utilities.Charset.UTF_8)
+      .map(function(x){return ('0'+((x+256)%256).toString(16)).slice(-2);}).join('');
+  }
+  return identity;
+}
+function lookupFromTables_(contracts, cases, authorities, contract, user, today) {
+  requireCols_(contracts.map, ['ID договора','Номер договора','Клиент','Доверители','Юрист','Представитель']);
+  requireCols_(cases.map, ['ID дела','ID договора','Номер договора','Номер дела','Суд']);
+  requireCols_(authorities.map, ['ID доверенности','ID договора','Номер договора','Вид','Доверитель','Кому выдана','Право передоверия','Срок действия до']);
+  var key=contractKey_(contract);
+  var empty={found:false, contract:key, cases:[], authority:autoAuthority_([])};
+  if (user.role!=='admin' && !user.registryName) fail_('Нет доступа к договорам: администратор должен связать аккаунт с реестром.');
+  var matched=contracts.rows.filter(function(row){return contractKey_(col_(row,contracts.map,'Номер договора'))===key;});
+  if (matched.length!==1) {
+    if (matched.length>1 && user.role==='admin') fail_('В реестре несколько договоров с одним номером. Нужна сверка.');
+    return empty;
+  }
+  if (user.role!=='admin' && !represents_(col_(matched[0],contracts.map,'Представитель'), user.registryName)) return empty;
+  var agreement=matched[0];
+  var contractId=col_(agreement,contracts.map,'ID договора');
+  var number=col_(agreement,contracts.map,'Номер договора');
+  var record={
+    found:true,
+    contract:number,
+    client:col_(agreement,contracts.map,'Клиент'),
+    principals:col_(agreement,contracts.map,'Доверители'),
+    lawyer:col_(agreement,contracts.map,'Юрист'),
+    representative:col_(agreement,contracts.map,'Представитель')
+  };
+  var items=new Map();
+  cases.rows.forEach(function(row){
+    var linkedId=col_(row,cases.map,'ID договора');
+    if (linkedId ? linkedId!==contractId : contractKey_(col_(row,cases.map,'Номер договора'))!==key) return;
+    if (!col_(row,cases.map,'ID дела') && !col_(row,cases.map,'Номер дела') && !col_(row,cases.map,'Суд')) return;
+    var item={
+      lawyer:record.lawyer, client:record.client, principal:record.principals,
+      caseRef:col_(row,cases.map,'Номер дела'), agency:col_(row,cases.map,'Суд'),
+      judge:col_(row,cases.map,'Судья'), room:col_(row,cases.map,'Зал'),
+      claimants:col_(row,cases.map,'Истцы / заявители'), respondents:col_(row,cases.map,'Ответчики'),
+      others:col_(row,cases.map,'Иные участники'), caseStatus:col_(row,cases.map,'Статус дела'),
+      hearingDate:col_(row,cases.map,'Ближайшее заседание'), hearingTime:col_(row,cases.map,'Время заседания'),
+      uid:col_(row,cases.map,'УИД'), instance:col_(row,cases.map,'Инстанция'),
+      roomAsOf:col_(row,cases.map,'Дата заседания для зала'), caseUrl:col_(row,cases.map,'Ссылка на карточку суда')
+    };
+    if (item.caseUrl && !/^https:\/\/[^\s]+$/i.test(item.caseUrl)) item.caseUrl='';
+    var identity=[item.caseRef,item.uid,item.agency,item.instance,item.principal,item.client].join('\n');
+    var itemKey=caseKey_(identity);
+    var stored=Object.assign({},item,{key:itemKey});
+    if (items.has(itemKey) && JSON.stringify(items.get(itemKey))!==JSON.stringify(stored)) fail_('В реестре несколько несовпадающих записей об одном деле. Нужна сверка.');
+    items.set(itemKey, stored);
   });
-  if (!items.size) return {contract:contract,cases:[],authorities:[]};
-  const addresses=addressRows_(db);
-  items.forEach(item=>{item.address=matchAddress_(addresses,'court',item.agency).address;});
-  const a=getSheet_(db,'Доверенности',AUTH_HEADERS_);
-  const auth=[];
-  const now=Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd');
-  const data=a.getLastRow()>1?a.getRange(2,1,a.getLastRow()-1,AUTH_HEADERS_.length).getDisplayValues():[];
-  data.forEach(function(r){
-    if(compact_(r[0])!==contract||!r[1])return;
-    if(auth.some(x=>x.authorityId===r[1])) fail_('Дубли доверенности в реестре. Нужна сверка.');
-    const scope=String(r[6]||'').trim().toLowerCase(), sub=String(r[7]||'').trim().toLowerCase();
-    const hasOriginal=Boolean(String(r[8]||'').trim())&&/^Исходная доверенность(?:,|$)/i.test(String(r[10]||'').trim());
-    const expiry=validDate_(r[5])?r[5]:'';
-    const issues=[];
-    if(!hasOriginal) issues.push('нет подтверждённой записи об оригинале');
-    if(!expiry) issues.push('срок не установлен');
-    else if(expiry < now) issues.push('срок истёк по данным реестра');
-    if(r[11]) issues.push('в реестре есть отметка о сверке');
-    const open=hasOriginal&&['открытая','закрытая'].includes(scope)?scope:'не установлено';
-    const right=hasOriginal&&/^(да|нет)(?:$|\s*[-–—]\s*по исходной доверенности$)/.test(sub)
-      ? (/^да/.test(sub)?'да по исходной':'нет по исходной'):'не подтверждено';
-    if(open==='не установлено')issues.push('вид не установлен');
-    if(right==='не подтверждено')issues.push('право передоверия не подтверждено');
-    auth.push({confirmedOriginal:hasOriginal,authorityId:r[1],authorityIssuer:r[2],authorityHolder:r[3],authorityRef:r[4],
-      authorityExpiry:expiry,authorityScope:open,authoritySubstitution:right,
-      authorityCheck:issues.length?'Проверить: '+issues.join('; '):'Данные реестра. Перед выездом сверить оригинал и объём полномочий.',
-      authoritySource:r[10]?'Снимок реестра, '+r[10]:'Снимок реестра'});
+  record.cases=Array.from(items.values());
+  record.authority=readAuthorities_(authorities, contractId, number, today||moscowToday_());
+  return record;
+}
+function readAuthorities_(table, contractId, number, today) {
+  var expiredHeader=headerNamed_(table.map,'Истекла на 13.12.2026','Истекла');
+  var rows=[];
+  table.rows.forEach(function(row){
+    var id=col_(row,table.map,'ID доверенности');
+    if (!id) return;
+    var linkedId=col_(row,table.map,'ID договора');
+    if (linkedId ? linkedId!==contractId : contractKey_(col_(row,table.map,'Номер договора'))!==contractKey_(number)) return;
+    if (rows.some(function(item){return item.authorityId===id;})) fail_('Дубли доверенности в реестре. Нужна сверка.');
+    var expiry=dayKey_(col_(row,table.map,'Срок действия до'));
+    if (expiry && !validDate_(expiry)) expiry='';
+    var expiredFlag=String(col_(row,table.map,expiredHeader)||'').trim().toLowerCase();
+    var expired=/^(да|истекла|true|1)$/.test(expiredFlag) || Boolean(expiry && expiry<today);
+    var right=String(col_(row,table.map,'Право передоверия')||'').trim();
+    var noSubstitution=/^(нет|без права)/i.test(right);
+    var holder=col_(row,table.map,'Кому выдана');
+    var issues=[];
+    if (expired) issues.push('истекла');
+    else if (!expiry) issues.push('срок не установлен');
+    if (!right) issues.push('право передоверия не подтверждено');
+    if (noSubstitution) issues.push('без права передоверия');
+    if (holder) issues.push('кому выдана: '+holder);
+    rows.push({
+      authorityId:id, authorityIssuer:col_(row,table.map,'Доверитель'), authorityHolder:holder,
+      authorityRef:col_(row,table.map,'Реестровый номер'), authorityExpiry:expiry, expired:expired, noSubstitution:noSubstitution,
+      authorityScope:col_(row,table.map,'Вид'), authoritySubstitution:right,
+      authorityCheck:issues.length?issues.join('; '):'Доверенность в сроке. Кому выдана: '+(holder||'не указано')+'.'
+    });
   });
-  return {contract:contract,cases:Array.from(items.values()),authorities:auth};
+  return autoAuthority_(rows, today);
 }
 
 const ADDRESS_HEADERS_=['ID','Тип','Название','Адрес','Населённый пункт','Псевдонимы'];
@@ -660,13 +748,19 @@ function matchAddress_(rows,type,name,id) {
   if(found.length>1&&distinct.size===1&&found[0].address) return found[0];
   return {address:''};
 }
-function autoAuthority_(rows) {
-  const valid=rows.filter(r=>r.confirmedOriginal&&r.authorityExpiry&&r.authorityExpiry>=Utilities.formatDate(new Date(),'Europe/Moscow','yyyy-MM-dd'));
-  const unique=new Map(valid.map(r=>[r.authorityId,r]));
+function autoAuthority_(rows, today) {
+  today=today||moscowToday_();
+  var valid=rows.filter(function(r){return r.authorityExpiry && r.authorityExpiry>=today && !r.expired && !r.noSubstitution;});
+  var unique=new Map(valid.map(function(r){return [r.authorityId,r];}));
   if(unique.size===1) {
-    const a=Object.assign({},unique.values().next().value);
-    delete a.confirmedOriginal;
-    return a;
+    var chosen=Object.assign({},unique.values().next().value);
+    delete chosen.expired; delete chosen.noSubstitution;
+    return chosen;
+  }
+  if(rows.length===1) {
+    var only=Object.assign({},rows[0]);
+    delete only.expired; delete only.noSubstitution;
+    return only;
   }
   return {authorityCheck:unique.size>1?'В реестре несколько действующих доверенностей. Секретарь уточнит подходящую.':
     rows.length?'Не найден однозначный действующий оригинал. Задание можно сохранить; доверенность уточнит секретарь.':
