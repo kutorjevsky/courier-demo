@@ -93,14 +93,19 @@
     box.append(chips);
     const top = node('p', null, 'card-top');
     if (task.principal) top.append(node('span', task.principal, 'card-name'));
-    if (task.place) top.append(node('span', task.place, 'card-place'));
+    if (task.place) {
+      const place = node('span', task.place, 'card-place');
+      if (task.principal) place.insertBefore(node('span', '', 'card-dot'), place.firstChild);
+      top.append(place);
+    }
     const fine = [task.address && ('(' + task.address + ')'), taskMetro(task), task.judge, task.hall && ('зал ' + task.hall)].filter(Boolean).join(' · ');
     if (fine) top.append(node('span', fine, 'card-fine'));
     box.append(top);
     const matter = [task.caseNo, task.details].filter(Boolean).join(' · ');
     if (matter) box.append(node('p', matter, 'card-matter'));
-    const due = node('p', null, 'card-due' + (overdue(task) ? ' is-late' : ''));
-    due.append(node('span', overdue(task) ? 'Просрочено · до ' + ru(task.due) : 'Срок: ' + ru(task.due)));
+    const due = node('p', null, 'card-due');
+    if (overdue(task)) due.append(node('span', 'Просрочено', 'late'));
+    due.append(node('span', 'Срок: ' + ru(task.due)));
     due.append(node('span', 'Приоритет: ' + (task.priority || 'не указан').toLowerCase()));
     box.append(due);
     if (!['Выполнено', 'Отменено'].includes(task.status)) box.append(cardActions(task));
