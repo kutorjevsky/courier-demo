@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Курьер • LEVEL</title>
+<style>
+:root{color:#17263a;background:#edf2f8;font:16px/1.45 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0}header{background:#142c49;color:#fff;padding:1.55rem 1rem}
+header>div,main{max-width:1060px;margin:auto}h1,h2,h3,p{margin:0}main{padding:1rem}
+section,article{background:white;border:1px solid #d6e0ed;border-radius:14px;padding:1rem;margin:0 0 1rem}
+small,.muted{color:#53677f}header small{color:#e0eaf7}
+form{margin-top:1rem}fieldset{border:0;padding:0;margin:0 0 1rem;min-width:0}legend{font-weight:750;margin:0 0 .45rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+label{display:block;font-weight:620}select,input,textarea,button{font:inherit}input,textarea,select{width:100%;margin-top:.25rem;padding:.55rem .65rem;background:#fff;border:1px solid #aebed0;border-radius:7px;color:inherit}
+textarea{min-height:5rem;resize:vertical}button{border:1px solid #8da1ba;color:#203954;background:#f3f7fc;border-radius:8px;padding:.5rem .75rem;cursor:pointer}
+button.primary{background:#1555a1;color:#fff;border-color:#1555a1}button[disabled]{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #276cc2;outline-offset:3px}
+.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:end}.grow{flex:1;min-width:12rem}
+.report{padding:.75rem;border-radius:8px;background:#eef5ff;margin:.7rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.report:empty{display:none}.error{color:#a41425}#banner{min-height:1.4rem;margin-bottom:.5rem}article{overflow-wrap:anywhere}article p{margin:.35rem 0;white-space:pre-wrap}.badge{display:inline-block;background:#e6effc;border-radius:999px;padding:.12rem .5rem;font-size:.86rem}
+.accountButton{display:inline-block;margin-top:.7rem;padding:.55rem .8rem;border-radius:8px;color:white;background:#1555a1;text-decoration:none}.journal-form{margin-top:.7rem;padding:.6rem;background:#eef5ff;border-radius:8px}.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.5rem}.checks label{padding:.45rem .6rem;border:1px solid #d6e0ed;border-radius:7px}.checks input{width:auto;margin:0 .45rem 0 0}.inline-authority{margin-top:.7rem;padding:.65rem;background:#eef5ff;border-radius:8px}
+[hidden]{display:none!important}@media(max-width:620px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><header><div><h1>Поручения курьера</h1><small id="who">Учебный пилот · вход по рабочей почте</small><a id="exitAccount" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden style="color:#fff;margin-left:.75rem">Выйти</a></div></header>
+<main><p id="banner" role="status" aria-live="polite"></p>
+<section id="signIn"><h2>Вход в учебный кабинет</h2><p>Рабочие данные здесь не используются. <a href="/">Назад к рабочему входу</a></p><form id="passwordLogin" method="post"><label>Рабочая почта<input id="workEmail" name="email" type="email" autocomplete="username" required disabled></label><label>Пароль<input id="workPassword" name="password" type="password" autocomplete="current-password" required disabled></label><div class="row"><button id="submitLogin" type="submit" class="primary" disabled>Войти</button><button type="button" id="resetPassword" disabled>Забыли пароль?</button><button type="button" id="verifyEmail" hidden>Отправить письмо подтверждения</button></div><p id="loginStatus" role="status" aria-live="polite"></p></form></section>
+<section id="editor" hidden><div class="row"><h2 class="grow" id="heading">Новое поручение</h2><button id="new" class="primary" type="button" aria-controls="taskForm" aria-expanded="false" hidden>Создать задание</button></div>
+<form id="taskForm" hidden>
+<fieldset><legend>1. Куда направить поручение</legend><label>Тип задания<select id="type" required></select></label></fieldset>
+<fieldset id="court" hidden><legend>2. Договор, дело и доверенность</legend>
+<div class="row"><label class="grow">Номер договора <input id="contract" maxlength="70" placeholder="Например, 12345/П" autocomplete="off"></label><button type="button" id="lookup">Найти в реестре</button></div>
+<div class="report" id="lookupInfo" role="status" aria-live="polite"></div>
+<label>Карточка дела<select id="caseKey"></select></label><div class="report" id="caseText"></div>
+<label>Где дело<select id="location"></select></label>
+<div class="report" id="authText"></div>
+</fieldset>
+<fieldset id="body" hidden><legend id="bodyLegend">3. Что нужно сделать</legend>
+<div id="external" hidden><div class="grid"><div><div class="row"><label class="grow">Название органа<input id="agency" maxlength="350" autocomplete="off"></label><button type="button" id="findAgency">Найти адрес</button></div><label id="agencyPick" hidden>Орган из справочника<select id="organ"></select></label><div class="report" id="addressInfo" role="status"></div></div><label>Доверитель / заявитель<input id="principal" maxlength="350"></label><label>Подразделение<input id="subdivision" maxlength="300"></label></div></div>
+<label id="refLabel"><span id="refTitle">Номер производства / заявления</span><input id="reference" maxlength="160"></label>
+<fieldset><legend>Действия (можно выбрать несколько)</legend><div class="checks" id="actions"></div></fieldset>
+<label>Короткое название<input id="title" maxlength="250"></label>
+<label>Суть задания<textarea id="details" maxlength="6000" placeholder="Что именно получить, подать или проверить. Какой результат считать исполнением?"></textarea></label>
+</fieldset>
+<fieldset id="timing" hidden><legend>Срок и посещение</legend>
+<div class="grid"><label>Срочность<select id="urgency"></select></label><label>Режим посещения<select id="appointment"></select></label>
+<label>Не ранее<input id="start" type="date"></label><label>Крайний срок<input id="due" type="date"></label>
+<label>Время / запись на приём<input id="appointmentNote" maxlength="500"></label></div>
+</fieldset>
+<fieldset id="handoff" hidden><legend>Дополнительно</legend><label>Особые отметки<textarea id="notes" maxlength="2000"></textarea></label></fieldset>
+<div class="row"><button id="save" class="primary" type="submit">Сохранить</button><button id="cancel" type="button">Отмена</button></div>
+</form></section>
+<section id="taskArea" hidden><div class="row"><h2 class="grow">Журнал поручений</h2><label>Статус<select id="filter"></select></label><button id="reload" type="button">Обновить</button></div></section>
+<div id="tasks"></div></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+let portalToken='', verificationToken='', webKey='';
+const stateText=(x)=>{$('loginStatus').textContent=x;};
+function setSessionOff(){
+ portalToken='';verificationToken='';role='';tasks=[];
+ reset();$('tasks').replaceChildren();$('taskArea').hidden=true;$('editor').hidden=true;$('signIn').hidden=false;$('exitAccount').hidden=true;$('verifyEmail').hidden=true;
+ $('who').textContent='Учебный пилот · вход по рабочей почте';setBanner('');
+}
+$('exitAccount').addEventListener('click',ev=>{ev.preventDefault();setSessionOff();stateText('Вы вышли из кабинета.');$('workEmail').focus();});
+async function authRequest(action, data){
+ if(!webKey){
+  const cfg=await callPilot('config');
+  if(cfg.fixture!=='pilot'||!/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.firebaseKey||''))throw Error('CONFIG');
+  webKey=cfg.firebaseKey;
+ }
+ const resp=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:'+action+'?key='+encodeURIComponent(webKey),{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+ if(!resp.ok)throw Error('AUTH');return resp.json();
+}
+$('passwordLogin').addEventListener('submit',async ev=>{
+ ev.preventDefault();if($('submitLogin').disabled)return;
+ const email=$('workEmail').value.trim().toLowerCase(),password=$('workPassword').value;
+ $('workPassword').value='';$('submitLogin').disabled=true;$('verifyEmail').hidden=true;verificationToken='';stateText('Проверяю вход…');
+ try{
+  const {idToken}=await authRequest('signInWithPassword',{email,password,returnSecureToken:true});
+  if(typeof idToken!=='string')throw Error('AUTH');
+  const account=await authRequest('lookup',{idToken});
+  if(account.users?.[0]?.emailVerified!==true){verificationToken=idToken;$('verifyEmail').hidden=false;stateText('Подтвердите рабочую почту, затем войдите снова.');return;}
+  portalToken=idToken;
+  if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();}
+  else{portalToken='';stateText('Учётная запись не получила доступ к пилоту.');}
+ }catch(x){portalToken='';stateText(x.message==='CONFIG'?'Парольный вход пока не настроен.':'Не удалось войти. Проверьте почту и пароль или восстановите пароль.');}
+ finally{$('submitLogin').disabled=false;}
+});
+$('resetPassword').addEventListener('click',async()=>{
+ const input=$('workEmail');if(!input.reportValidity()){input.focus();stateText('Введите рабочую почту.');return;}
+ $('resetPassword').disabled=true;stateText('Отправляю запрос…');
+ try{await authRequest('sendOobCode',{requestType:'PASSWORD_RESET',email:input.value.trim().toLowerCase()});stateText('Если для этой почты есть учётная запись, придёт письмо со ссылкой.');}
+ catch(x){stateText(x.message==='CONFIG'?'Парольный вход пока не настроен.':'Если письмо не придёт, проверьте адрес и папку «Спам».');}
+ finally{$('resetPassword').disabled=false;}
+});
+$('verifyEmail').addEventListener('click',async()=>{
+ if(!verificationToken)return;$('verifyEmail').disabled=true;
+ try{await authRequest('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:verificationToken});verificationToken='';$('verifyEmail').hidden=true;stateText('Проверьте почту, подтвердите адрес и войдите снова.');}
+ catch(_){stateText('Не удалось отправить письмо. Повторите позже.');}
+ finally{$('verifyEmail').disabled=false;}
+});
+const types={court:'Суд',police:'МВД / ГИБДД',mfc:'МФЦ',fssp:'ФССП',other:'Иной орган'};
+const loc={judge:'У судьи',office:'В канцелярии',archive:'В архиве',unknown:'Неизвестно'};
+const pri={normal:'Обычное',urgent:'Срочно',hard_deadline:'Жёсткий срок'};
+const ap={unknown:'Не установлено',reception:'Только в приём',office_hours:'Можно вне приёма в часы работы',booked:'По записи'};
+const st={active:'В работе',done:'Исполнено',obsolete:'Неактуально'};
+const act={file:'Подать документы',inspect:'Ознакомиться с материалами',get_act:'Получить судебный акт',get_writ:'Получить исполнительный лист',get_documents:'Получить документы',check_status:'Проверить состояние',other:'Другое'};
+const actions={court:['file','inspect','get_act','get_writ','check_status','other'],police:['file','get_documents','check_status','other'],mfc:['file','get_documents','check_status','other'],fssp:['file','inspect','get_documents','check_status','other'],other:['file','get_documents','check_status','other']};
+const manual=['type','contract','caseKey','location','agency','principal','subdivision','reference','title','details','urgency','appointment','start','due','appointmentNote','notes'];
+const cf={principal:'Доверитель',client:'Клиент по договору',agency:'Суд',caseRef:'Номер дела',uid:'УИД',instance:'Инстанция',claimants:'Истцы / заявители',respondents:'Ответчики',others:'Иные участники',judge:'Судья',room:'Зал',address:'Адрес из справочника',roomAsOf:'Дата, на которую указан зал',caseStatus:'Статус дела',hearingDate:'Ближайшее заседание',hearingTime:'Время заседания',caseUrl:'Карточка суда'};
+const af={authorityIssuer:'Доверитель',authorityHolder:'Кому выдана',authorityRef:'Реестровый номер',authorityScope:'Открытая / закрытая',authoritySubstitution:'Право передоверия',authorityExpiry:'Срок до',authorityCheck:'Сверка'};
+let role='', knownCouriers=null, offices=[], officeToken=0, tasks=[], current=null, choices=null, loading=false, saving=false, token=0;
+function select(id,entries,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of entries){const opt=document.createElement('option');opt.value=v;opt.textContent=t;e.append(opt)}if(entries.some(x=>x[0]===selected))e.value=selected}
+function setBanner(text,error=false){$('banner').textContent=text;$('banner').classList.toggle('error',error)}
+function err(e){return String(e&&e.message||'Запрос не выполнен.').replace(/^Exception:\s*/,'')}
+const PILOT_API="https://script.google.com/macros/s/AKfycbyOBpcUYAYjUXuV8EhpJoF4D4VE6hDYAPm-SDIrHof9lTfaJPp8WHREYzH0IT93N9ISMQ/exec";
+async function callPilot(method,args=[]){
+ const res=await fetch(PILOT_API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({method,args,token:portalToken}),credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(20000)});
+ if(!res.ok)throw Error('Сервис временно недоступен.');const reply=await res.json();
+ if(reply.ok!==true)throw Error(reply.error||'Запрос не выполнен.');return reply.data;
+}
+function rpc(name,...args){if(!portalToken)return Promise.reject(Error('Войдите в кабинет.'));return callPilot(name,args);}
+function detail(item,fields){return Object.entries(fields).filter(([k])=>item[k]).map(([k,v])=>v+': '+item[k]).join('\n')}
+function card(){const c=choices?.cases.find(x=>x.key===$('caseKey').value);
+$('caseText').textContent=c?detail(c,cf)+(!c.address?'\nАдрес: нет однозначной записи в справочнике.':''):'';
+const a=current?.caseKey===c?.key && String(current?.authorityId||'').startsWith('manual-')?current:choices?.authority;
+$('authText').textContent=a?detail(a,af):'';}
+function resetLookup(){token++;choices=null;loading=false;select('caseKey',[['','Сначала найдите договор']]);$('lookupInfo').textContent='';card();buttons()}
+function selectedActions(){return Array.from($('actions').querySelectorAll('input:checked'),x=>x.value);}
+function setActions(type,selected=[]){const root=$('actions');root.replaceChildren();for(const k of actions[type]||[]){
+const l=document.createElement('label'),i=document.createElement('input');i.type='checkbox';i.value=k;i.checked=selected.includes(k);l.append(i,document.createTextNode(act[k]));root.append(l);}}
+function clearOffice(){officeToken++;offices=[];$('agencyPick').hidden=true;$('organ').replaceChildren();$('addressInfo').textContent='';}
+function displayOffice(){const o=offices.find(x=>x.id===$('organ').value);$('addressInfo').textContent=o?(o.address||'В справочнике нет подтверждённого адреса.'):'';}
+async function findOffice(){const q=$('agency').value.trim(), type=$('type').value;clearOffice();const tag=officeToken;if(q.length<2){$('addressInfo').textContent='Введите часть названия органа или город.';return;}
+$('addressInfo').textContent='Ищу в справочнике…';
+try{const list=await rpc('searchAgencies',type,q);if(tag!==officeToken)return;offices=list;
+if(!list.length){$('addressInfo').textContent='Орган не найден. Поручение можно сохранить без адреса.';return;}
+$('agencyPick').hidden=false;select('organ',[['','Выберите орган'],...list.map(o=>[o.id,[o.name,o.locality,o.address].filter(Boolean).join(' · ')])],list.length===1?list[0].id:'');displayOffice();
+}catch(e){if(tag===officeToken)$('addressInfo').textContent=err(e);}}
+function buttons(){$('new').disabled=saving;$('cancel').disabled=saving;const court=$('type').value==='court';$('save').disabled=saving||loading||!$('type').value||(court&&(!choices||!$('caseKey').value));$('lookup').disabled=saving||loading;}
+function formType(){const t=$('type').value,c=t==='court';$('court').hidden=!c;for(const id of ['body','timing','handoff'])$(id).hidden=!t;$('external').hidden=!t||c;
+$('bodyLegend').textContent=c?'3. Что нужно сделать':'2. Что нужно сделать';
+$('refTitle').textContent=({fssp:'Номер исполнительного производства',police:'Номер обращения / материала',mfc:'Номер заявления / услуги'})[t]||'Внутренний номер / ссылка на обращение';
+for(const id of ['contract','location','caseKey'])$(id).required=c;
+$('agency').required=Boolean(t&&!c);
+for(const id of ['title','details'])$(id).required=Boolean(t);
+setActions(t,selectedActions());
+buttons();}
+function setup(){select('type',[['','Выберите орган'],...Object.entries(types)]);select('location',[['','Выберите местонахождение'],...Object.entries(loc)]);
+select('urgency',Object.entries(pri));select('appointment',Object.entries(ap));select('filter',[['all','Все'],...Object.entries(st)],'active');}
+async function lookup(choice=''){const n=$('contract').value.trim();resetLookup();if(!n){$('lookupInfo').textContent='Укажите номер договора.';return}const own=token;
+loading=true;buttons();$('lookupInfo').textContent='Проверяю реестры…';
+try{const r=await rpc('lookupContract',n);if(own!==token)return;choices=r;$('contract').value=r.contract;
+select('caseKey',[['','Выберите карточку'],...r.cases.map(c=>[c.key,[c.caseRef||'Без номера дела',c.agency||'Суд не указан',c.instance,c.principal||c.client].filter(Boolean).join(' · ')])],choice||(r.cases.length===1&&r.cases[0].agency?r.cases[0].key:''));
+$('lookupInfo').textContent=!r.cases.length?'Договор не найден. Проверьте полный номер с суффиксом.':r.cases.length>1?'По договору несколько карточек. Выберите нужное дело.':'Договор найден.';card();
+}catch(e){if(own===token)$('lookupInfo').textContent=err(e)}finally{if(own===token){loading=false;buttons()}}}
+function editorVisible(open){
+  $('taskForm').hidden=!open;
+  $('new').setAttribute('aria-expanded',String(open));
+}
+function reset(){current=null;$('taskForm').reset();$('heading').textContent='Задания';editorVisible(false);resetLookup();clearOffice();setActions('');formType();}
+async function edit(t){if(saving||$('editor').hidden)return;reset();current=t;$('heading').textContent='Редактирование поручения';editorVisible(true);
+$('type').value=t.type||'';formType();for(const k of manual)if(k!=='caseKey'&&t[k]!=null)$(k).value=t[k];formType();
+setActions(t.type,String(t.action||'').split(','));if(t.type==='court')await lookup(t.caseKey);else if(t.address)$('addressInfo').textContent=t.address;$('editor').scrollIntoView({block:'start'});}
+function el(tag,txt){const e=document.createElement(tag);e.textContent=txt;return e;}
+function render(){const root=$('tasks');root.replaceChildren();for(const t of tasks.filter(t=>$('filter').value==='all'||t.status===$('filter').value)){
+const a=el('article','');const h=el('h3',t.title);const badge=el('span',st[t.status]||t.status);badge.className='badge';a.append(h,badge);
+a.append(el('p',[types[t.type],t.agency,t.caseRef,t.contract?'договор '+t.contract:'',loc[t.location],t.start?'не ранее '+t.start:'',t.due?'до '+t.due:''].filter(Boolean).join(' · ')));
+if(t.action)a.append(el('p',String(t.action).split(',').map(k=>act[k]||k).join(' • ')));if(t.address)a.append(el('p',t.address));if(t.details)a.append(el('p',t.details));if(t.authorityCheck)a.append(el('small',t.authorityCheck));
+const r=el('div','');r.className='row';for(const [label,fn] of (role==='courier'?(t.status==='done'?[]:[['Исполнено',()=>change(t,'done')]]):[['Изменить',()=>edit(t)],...(t.status!=='done'?[['Исполнено',()=>change(t,'done')]]:[]),...(t.status!=='obsolete'?[['Неактуально',()=>change(t,'obsolete')]]:[])])){
+const b=el('button',label);b.type='button';b.addEventListener('click',fn);r.append(b);}if(t.type==='court'&&role==='admin'){const b=el('button',t.authorityId?'Уточнить доверенность':'Добавить доверенность');b.type='button';b.addEventListener('click',()=>authorityForm(a,t,b));r.append(b);}
+if(t.courier&&role==='admin')a.append(el('p','Курьер: '+t.courier));
+if(t.courierComment)a.append(el('p','Результат: '+t.courierComment));
+if(['admin','courier'].includes(role)){const b=el('button','Записать результат');b.type='button';b.onclick=()=>journalForm(a,t,b,'result');r.append(b);}
+if(role==='admin'){const b=el('button',t.courier?'Изменить исполнителя':'Назначить курьера');b.type='button';b.onclick=()=>journalForm(a,t,b,'assign');r.append(b);}
+a.append(r);root.append(a);}
+if(!root.children.length)root.append(el('p','В выбранном представлении нет поручений.'));}
+function authorityForm(parent,t,button){
+const f=el('form','');f.className='inline-authority grid';f.append(el('strong','Реквизиты исходной доверенности'));
+const fields={};for(const [k,label,options] of [
+['issuer','Доверитель'],['holder','Кому выдана'],['ref','Реестровый номер'],
+['scope','Вид',['не установлено','открытая','закрытая']],['right','Право передоверия',['не подтверждено','да','нет']],['expiry','Действует до']]){
+const l=el('label',label), i=el(options?'select':'input','');
+if(options)for(const v of options){const o=el('option',v);o.value=v;i.append(o);}
+else if(k==='expiry')i.type='date';else{i.required=true;i.maxLength=k==='ref'?160:350;}
+const existing={issuer:t.authorityIssuer,holder:t.authorityHolder,ref:t.authorityRef,scope:t.authorityScope,right:t.authoritySubstitution?.split(' по исходной')[0],expiry:t.authorityExpiry}[k];
+if(existing&&(!options||options.includes(existing)))i.value=existing;l.append(i);f.append(l);fields[k]=i;}
+const yes=el('button','Сохранить доверенность'), no=el('button','Отмена');yes.type='submit';no.type='button';f.append(yes,no);no.onclick=()=>{f.remove();button.hidden=false;};
+f.onsubmit=async e=>{e.preventDefault();yes.disabled=true;try{const secretaryAuthority=Object.fromEntries(Object.entries(fields).map(([k,i])=>[k,i.value]));
+await rpc('saveTask',{id:t.id,version:t.version,secretaryAuthority});if(await load())setBanner('Доверенность сохранена.');
+}catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
+button.hidden=true;parent.append(f);fields.issuer.focus();}
+async function journalForm(parent,t,button,kind){
+const form=el('form','');form.className='journal-form';
+button.hidden=true;parent.append(form);let field;
+if(kind==='result'){const l=el('label','Результат поручения');field=el('textarea','');field.maxLength=2000;field.value=t.courierComment||'';l.append(field);form.append(l);}
+else {try{knownCouriers=await rpc('getCouriers');}catch(error){setBanner(err(error),true);form.remove();button.hidden=false;return;}
+const l=el('label','Курьер по рабочему email');field=el('select','');
+for(const [v,x] of [['','Не назначен'],...knownCouriers.map(m=>[m,m])]){const opt=el('option',x);opt.value=v;field.append(opt);}
+field.value=knownCouriers.includes(t.courier)?t.courier:'';l.append(field);form.append(l);
+if(!knownCouriers.length)form.append(el('p','В списке доступа пока нет пользователей с ролью курьера.'));}
+const row=el('div','');row.className='row';const yes=el('button','Сохранить'),no=el('button','Отмена');yes.type='submit';no.type='button';row.append(yes,no);form.append(row);no.onclick=()=>{form.remove();button.hidden=false;};
+form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind==='result'?{workResult:field.value}:{assignCourier:field.value};
+try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
+catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
+field.focus();}
+async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Курьер'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('taskArea').hidden=false;render();return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
+async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
+$('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
+const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
+saving=true;buttons();try{await rpc('saveTask',payload);reset();if(await load())setBanner('Поручение сохранено в журнале.');}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}});
+$('type').addEventListener('change',()=>{resetLookup();clearOffice();setActions('');formType()});
+$('agency').addEventListener('input',clearOffice);
+$('findAgency').addEventListener('click',findOffice);
+$('organ').addEventListener('change',displayOffice);
+$('contract').addEventListener('input',resetLookup);
+$('contract').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();if(!loading&&!saving)lookup()}});
+$('lookup').addEventListener('click',()=>lookup());
+$('caseKey').addEventListener('change',()=>{card();buttons();});
+$('filter').addEventListener('change',render);
+$('reload').addEventListener('click',async()=>{if(await load())setBanner('Журнал обновлён.');});
+$('cancel').addEventListener('click',()=>{if(!saving){reset();$('new').focus();}});
+$('new').addEventListener('click',()=>{
+  if(saving||$('editor').hidden||!['admin','rep'].includes(role))return;
+  if(current&&!window.confirm('Перейти к новому заданию без сохранения изменений?'))return;
+  if(current||$('taskForm').hidden)reset();
+  $('heading').textContent='Новое задание';
+  editorVisible(true);
+  $('type').focus();
+});
+setup();setSessionOff();
+stateText('Подключаю вход…');
+callPilot('config').then(cfg=>{
+ if(cfg.fixture!=='pilot'||!/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.firebaseKey||''))throw Error('CONFIG');
+ webKey=cfg.firebaseKey;
+ for(const id of ['workEmail','workPassword','submitLogin','resetPassword'])$(id).disabled=false;
+ stateText('Вход доступен без аккаунта Google.');
+}).catch(()=>stateText('Не удалось подключить вход. Обновите страницу через минуту.'));
+
+</script></body></html>
+
