@@ -12,9 +12,11 @@ main{width:min(100% - 2rem,39rem);margin-block:2rem;padding:clamp(1.25rem,6vw,3r
 h1{font-size:clamp(1.9rem,8vw,3rem);line-height:1.12;letter-spacing:-.03em;margin:0 0 .85rem}
 p{margin:0 0 1.15rem}.button{display:inline-flex;align-items:center;min-height:48px;color:#fff;background:var(--action);border-radius:.5rem;text-decoration:none;padding:.55rem 1rem;font-weight:700}
 .button:hover{background:#10457e}.button:focus-visible{outline:3px solid #142c49;outline-offset:3px}.note{margin:1rem 0 0;color:var(--muted);font-size:.94rem}
+.login-links{display:flex;flex-wrap:wrap;gap:.75rem}.button.secondary{color:var(--text);background:#fff;border:1px solid var(--line)}.button.secondary:hover{background:#edf2f8}
 </style></head>
 <body><main><p class="brand">LEVEL CONSULTING</p><h1>Кабинет курьера</h1>
-<p>Задания, статусы и результаты в одном месте. Для входа используйте рабочий аккаунт Google, которому предоставлен доступ.</p>
-<a class="button" href="https://script.google.com/macros/s/AKfycbwEmlnqh94BXFuBlZGIkXVp5Zm4vfNvaqccGAbZVyStVGxNzxUqYT55reDdM0J0SVwZ/exec" rel="noreferrer">Войти в кабинет</a>
-<p class="note">Задания не отображаются на этой странице. После входа кабинет покажет только то, что доступно вашей роли.</p>
+<p>Задания, статусы и результаты в одном месте.</p>
+<nav class="login-links" aria-label="Способы входа"><a class="button" href="https://script.google.com/macros/s/AKfycbwEmlnqh94BXFuBlZGIkXVp5Zm4vfNvaqccGAbZVyStVGxNzxUqYT55reDdM0J0SVwZ/exec" rel="noreferrer">Войти через Google</a>
+<a class="button secondary" href="https://script.google.com/macros/s/AKfycbyOBpcUYAYjUXuV8EhpJoF4D4VE6hDYAPm-SDIrHof9lTfaJPp8WHREYzH0IT93N9ISMQ/exec" rel="noreferrer">Вход по почте и паролю</a></nav>
+<p class="note">Вход по почте и паролю пока ведёт в учебный пилот. Для рабочих заданий войдите через Google.</p>
 </main></body></html>
