@@ -384,11 +384,13 @@
     const banner = byId('regAuthority');
     if (!chosen) {
       block.hidden = true;
+      byId('regEditCourt').required = false;
       banner.hidden = true;
       banner.textContent = '';
       return;
     }
     block.hidden = false;
+    byId('regEditCourt').required = true;
     byId('regCaseSummary').textContent = '';
     setEdit('regEditPrincipal', chosen.principal);
     setEdit('regEditCourt', chosen.agency);
@@ -418,9 +420,30 @@
       if(tag!==lookupSerial)return;
       lookupData=data;field.value=data.contract;
       options(byId('regCaseChoice'),[['','Выберите дело'],...data.cases.map(c=>[c.key,[c.caseRef || 'Без номера',c.agency,c.principal].filter(Boolean).join(' · ')])]);
+      const found=data.found===true || (data.found==null && data.cases.length>0);
       if(data.cases.length===1)byId('regCaseChoice').value=data.cases[0].key;
       showSelectedCase();
-      if(!data.cases.length)byId('regCaseSummary').textContent='Карточка договора не найдена или недоступна.';
+      if(!found)byId('regCaseSummary').textContent='Карточка договора не найдена или недоступна.';
+      else if(!data.cases.length){
+        byId('regCaseEdit').hidden=false;
+        setEdit('regEditPrincipal', data.principals);
+        setEdit('regEditCourt', '');
+        setEdit('regEditAddress', '');
+        setEdit('regEditCaseNo', '');
+        setEdit('regEditJudge', '');
+        setEdit('regEditHall', '');
+        setEdit('regEditClaimants', '');
+        setEdit('regEditRespondents', '');
+        setEdit('regEditLawyer', data.lawyer);
+        setEdit('regEditRepresentative', data.representative);
+        byId('regEditLawyerWrap').hidden=!data.lawyer;
+        byId('regEditRepWrap').hidden=!data.representative;
+        byId('regEditCourt').required=true;
+        const warning=authorityWarning(data.authority);
+        byId('regAuthority').hidden=!warning;
+        byId('regAuthority').textContent=warning;
+        byId('regCaseSummary').textContent='Дел по договору нет. Укажите суд вручную.';
+      }
     } catch (e) {if(tag===lookupSerial)byId('regCaseSummary').textContent=e.message;}
     finally {button.disabled=false;}
   }
@@ -444,7 +467,7 @@
     optionList(byId('regPriority'), PRIORITIES, 'Выберите приоритет');
     options(byId('regCaseChoice'),[['','Сначала найдите договор']]);
     byId('regPlaceType').addEventListener('change',()=>{syncPlace();++officeSerial;agencies=[];byId('regAgencyWrap').hidden=true;options(byId('regAgency'),[]);byId('regAgencyStatus').textContent='';});
-    byId('regContract').addEventListener('input',()=>{++lookupSerial;lookupData=null;options(byId('regCaseChoice'),[['','Сначала найдите договор']]);showSelectedCase();});
+    byId('regContract').addEventListener('input',()=>{++lookupSerial;lookupData=null;options(byId('regCaseChoice'),[['','Сначала найдите договор']]);byId('regCaseEdit').hidden=true;byId('regEditCourt').required=false;byId('regAuthority').hidden=true;showSelectedCase();});
     byId('regCaseChoice').addEventListener('change',showSelectedCase);
     byId('regFindContract').addEventListener('click',findContract);
     byId('regPlace').addEventListener('input',()=>{++officeSerial;agencies=[];options(byId('regAgency'),[]);byId('regAgencyWrap').hidden=true;byId('regAgencyStatus').textContent='';});
@@ -508,7 +531,7 @@
       byId('registryForm').reset();
       byId('regWhenWrap').hidden = true;
       byId('regWhen').required = false;
-      lookupData=null;agencies=[];options(byId('regCaseChoice'),[['','Сначала найдите договор']]);showSelectedCase();
+      lookupData=null;agencies=[];options(byId('regCaseChoice'),[['','Сначала найдите договор']]);byId('regCaseEdit').hidden=true;byId('regEditCourt').required=false;byId('regAuthority').hidden=true;showSelectedCase();
       byId('regAgencyWrap').hidden=true;options(byId('regAgency'),[]);byId('regAgencyStatus').textContent='';syncPlace();
       note.textContent = 'Задание ' + saved.id + ' записано в реестр.';
       loaded = false;

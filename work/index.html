@@ -119,7 +119,7 @@
 </div>
 </div>
 <main><p id="banner" role="status" aria-live="polite"></p>
-<section id="signIn" class="signin-card"><p class="brand">LEVEL</p><h2>Мобильный помощник</h2><p class="subtitle">Выберите рабочий аккаунт Google, которому предоставлен доступ.</p><button id="submitLogin" type="button" class="primary" disabled>Войти через Google</button><p id="loginStatus" role="status" aria-live="polite"></p></section>
+<section id="signIn" class="signin-card"><p class="brand">LEVEL</p><h2 id="loginHeading">Открываю кабинет</h2><p id="loginHelp" class="subtitle" hidden>Выберите рабочий аккаунт Google, которому предоставлен доступ.</p><button id="submitLogin" type="button" class="primary" disabled hidden>Войти через Google</button><button id="retryCabinet" type="button" class="primary" hidden>Повторить</button><p id="loginStatus" role="status" aria-live="polite">Проверяю сохранённый вход…</p></section>
 <section id="editor" hidden><div class="row"><h2 class="grow" id="heading">Новое поручение</h2><button id="new" class="primary" type="button" aria-controls="taskForm" aria-expanded="false" hidden>Создать задание</button></div>
 <form id="taskForm" hidden>
 <fieldset><legend>1. Куда направить поручение</legend><label>Тип задания<select id="type" required></select></label></fieldset>
@@ -152,6 +152,15 @@
 const $=id=>document.getElementById(id);
 let portalToken='',googleAuth=null,googleProvider=null,authSDK=null,signingIn=false;
 const stateText=(x)=>{$('loginStatus').textContent=x;};
+function showSessionScreen(mode,message=''){
+ const login=mode==='login', retry=mode==='retry';
+ $('loginHeading').textContent=login?'Мобильный помощник':retry?'Не удалось открыть кабинет':'Открываю кабинет';
+ $('loginHelp').hidden=!login;
+ $('submitLogin').hidden=!(login||(retry&&googleProvider));
+ $('retryCabinet').hidden=!retry;
+ stateText(message);
+}
+$('retryCabinet').addEventListener('click',()=>location.reload());
 function setSessionOff(){
  portalToken='';role='';tasks=[];
  reset();$('tasks').replaceChildren();$('taskArea').hidden=true;$('editor').hidden=true;$('signIn').hidden=false;$('exitAccount').hidden=true;
@@ -161,13 +170,13 @@ function setSessionOff(){
 $('exitAccount').addEventListener('click',async ev=>{
  ev.preventDefault();setSessionOff();
  if(googleAuth)await authSDK.signOut(googleAuth).catch(()=>{});
- stateText('Вы вышли из кабинета.');$('submitLogin').focus();
+ showSessionScreen('login','Вы вышли из кабинета.');$('submitLogin').focus();
 });
 async function adoptUser(user){
  portalToken=await user.getIdToken();
  if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();return true;}
  portalToken='';
- stateText('Кабинет не открылся. Можно обновить страницу или выбрать другой аккаунт.');
+ showSessionScreen('retry','Проверьте сообщение выше. Можно повторить проверку без нового входа.');
  return false;
 }
 $('submitLogin').addEventListener('click',async()=>{
@@ -321,7 +330,7 @@ $('new').addEventListener('click',()=>{
   $('type').focus();
 });
 setup();setSessionOff();
-stateText('Подключаю вход через Google…');
+showSessionScreen('loading','Проверяю сохранённый вход…');
 Promise.all([
  callPilot('config'),
  import('https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js'),
@@ -341,17 +350,17 @@ Promise.all([
  sdk.onAuthStateChanged(googleAuth,async user=>{
   if(signingIn)return;
   if(!user){
-   if(portalToken){setSessionOff();stateText('Вы вышли из кабинета.');}
-   else if($('loginStatus').textContent==='Подключаю вход через Google…')stateText('');
+   if(portalToken){setSessionOff();showSessionScreen('login','Вы вышли из кабинета.');}
+   else showSessionScreen('login');
    $('submitLogin').disabled=false;
    return;
   }
   if(portalToken)return;
-  $('submitLogin').disabled=true;stateText('Вхожу в сохранённый аккаунт…');
-  try{await adoptUser(user);}catch(x){portalToken='';stateText('Не удалось восстановить вход. Нажмите «Войти через Google».');}
+  $('submitLogin').disabled=true;showSessionScreen('loading','Восстанавливаю сохранённый вход. Входить заново не нужно.');
+  try{await adoptUser(user);}catch(x){portalToken='';showSessionScreen('retry','Не удалось восстановить вход. Попробуйте ещё раз.');}
   finally{$('submitLogin').disabled=false;}
  });
-}).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
+}).catch(()=>showSessionScreen('retry','Сервис входа пока недоступен.'));
 </script>
 <script src="/cabinet.js?v=6"></script>
 </body></html>
