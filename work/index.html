@@ -176,7 +176,7 @@ let role='', knownCouriers=null, offices=[], officeToken=0, tasks=[], current=nu
 function select(id,entries,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of entries){const opt=document.createElement('option');opt.value=v;opt.textContent=t;e.append(opt)}if(entries.some(x=>x[0]===selected))e.value=selected}
 function setBanner(text,error=false){$('banner').textContent=text;$('banner').classList.toggle('error',error)}
 function err(e){return String(e&&e.message||'Запрос не выполнен.').replace(/^Exception:\s*/,'')}
-const PILOT_API="https://script.google.com/macros/s/AKfycbxdD_6NnovjCpoQ7btHBcGvGnzxdYqbGra5bxjaQYd_4Tkd5GMG8RM7wpY7iVVh0ZUe/exec";
+const PILOT_API="https://script.google.com/macros/s/AKfycbx8dGxajIhJwe93L0-CquiMM0Dl99L8vHQzFeRAyksJtAdWHGhuN-PK27rMFEL0Kdef/exec";
 async function callPilot(method,args=[]){
  const activeToken=method==='config'?'':await googleAuth?.currentUser?.getIdToken();
  if(method!=='config'&&!activeToken)throw Error('Войдите через Google.');
