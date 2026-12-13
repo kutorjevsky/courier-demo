@@ -643,21 +643,24 @@ fieldset.plain { margin-top: 0.8rem; }
   border-radius: 6px;
 }
 
-.card-top {
-  margin: 0.15rem 0 0.05rem;
-  line-height: 1.35;
+.card-top { margin: 0.2rem 0 0.08rem; line-height: 1.35; }
+
+.card-lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.55rem;
+  max-width: 100%;
 }
 
 .card-name,
 .card-place { font-weight: 650; letter-spacing: -0.01em; }
 
 .card-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin: 0 0.42rem 0.14em 0.28rem;
-  vertical-align: middle;
-  background: #1c1c1e;
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  background: #111;
   border-radius: 50%;
 }
 
@@ -683,24 +686,27 @@ fieldset.plain { margin-top: 0.8rem; }
   width: auto;
   min-height: 2rem;
   padding: 0.28rem 0.45rem;
+  color: #3a3a3c;
   font-size: 0.82rem;
   font-weight: 600;
-  border-radius: 10px;
+  background: #fff;
+  border: 1px solid #d5d5db;
+  border-radius: 8px;
   box-shadow: none;
 }
 
-.act-edit { color: #0870b8; background: #e7f5fe; }
+.act-edit { color: #0870b8; border-color: #9ed4f6; }
 .act-edit:hover,
-.act-edit[disabled]:hover { background: #d7eefc; }
-.act-done { color: #146c3a; background: #e7f6ee; }
+.act-edit[disabled]:hover { background: #f3fafd; }
+.act-done { color: #146c3a; border-color: #b7e0c8; }
 .act-done:hover,
-.act-done[disabled]:hover { background: #d7f0e4; }
-.act-pause { color: #7a5b00; background: #fbf4dc; }
+.act-done[disabled]:hover { background: #f3faf6; }
+.act-pause { color: #7a5b00; border-color: #ead9a0; }
 .act-pause:hover,
-.act-pause[disabled]:hover { background: #f6ebc4; }
-.act-cancel { color: #b42318; background: #fdecea; }
+.act-pause[disabled]:hover { background: #fdfaf1; }
+.act-cancel { color: #b42318; border-color: #f0c2be; }
 .act-cancel:hover,
-.act-cancel[disabled]:hover { background: #fadcd9; }
+.act-cancel[disabled]:hover { background: #fdf6f5; }
 
 .card-edit {
   display: grid;

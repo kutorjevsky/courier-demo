@@ -92,12 +92,11 @@
     if (task.contract) chips.append(node('span', 'дог. ' + task.contract, 'pill quiet'));
     box.append(chips);
     const top = node('p', null, 'card-top');
-    if (task.principal) top.append(node('span', task.principal, 'card-name'));
-    if (task.place) {
-      const place = node('span', task.place, 'card-place');
-      if (task.principal) place.insertBefore(node('span', '', 'card-dot'), place.firstChild);
-      top.append(place);
-    }
+    const lead = node('span', null, 'card-lead');
+    if (task.principal) lead.append(node('span', task.principal, 'card-name'));
+    if (task.principal && task.place) lead.append(node('span', '', 'card-dot'));
+    if (task.place) lead.append(node('span', task.place, 'card-place'));
+    top.append(lead);
     const fine = [task.address && ('(' + task.address + ')'), taskMetro(task), task.judge, task.hall && ('зал ' + task.hall)].filter(Boolean).join(' · ');
     if (fine) top.append(node('span', fine, 'card-fine'));
     box.append(top);
@@ -208,6 +207,7 @@
       miniSelect(root, 'urgency', 'Срочность', [['all', 'Любая срочность'], ['today', 'Сегодня'], ['3', '1–3 дня'], ['week', 'Неделя'], ['month', 'Месяц']]),
       miniSelect(root, 'place', 'Тип места', [['all', 'Все типы'], ['court', 'Суд'], ['organ', 'Орган государственной власти'], ['other', 'Другое']]),
       combo(root, 'court', 'Суд', () => unique([...courts.map(item => item.name), ...rows.filter(task => task.placeType === 'Суд').map(task => task.place)])),
+      miniSelect(root, 'where', 'Где дело', [['all', 'Любое место'], ...WHERE.map(value => [value, value])]),
       combo(root, 'metro', 'Метро', () => stations.map(item => item.name), true),
       miniSelect(root, 'priority', 'Приоритет', [['all', 'Любой'], ...PRIORITIES.map(value => [value, value])])
     );
@@ -218,16 +218,21 @@
       root.querySelectorAll('.combo input').forEach(input => { input.value = ''; input.dataset.value = ''; });
       root.querySelectorAll('.combo-list').forEach(list => { list.hidden = true; });
       root.querySelector('[data-key="court"]').hidden = true;
+      root.querySelector('[data-field="where"]').hidden = true;
       renderLists();
     });
     root.append(reset);
+    root.querySelector('[data-field="where"]').hidden = true;
     root.querySelector('[data-key="place"]').addEventListener('change', () => {
-      root.querySelector('[data-key="court"]').hidden = root.querySelector('[data-key="place"]').value !== 'court';
+      const court = root.querySelector('[data-key="place"]').value === 'court';
+      root.querySelector('[data-key="court"]').hidden = !court;
+      root.querySelector('[data-field="where"]').hidden = !court;
       renderLists();
     });
   }
   function miniSelect(root, key, label, pairs) {
     const wrap = node('label', label);
+    wrap.dataset.field = key;
     const select = node('select');
     select.dataset.key = key;
     options(select, pairs);
@@ -287,6 +292,7 @@
     const urgency = panelValue(root, 'urgency');
     const place = panelValue(root, 'place');
     const court = panelValue(root, 'court');
+    const where = panelValue(root, 'where');
     const metro = panelValue(root, 'metro');
     const priority = panelValue(root, 'priority');
     return list.filter(task => {
@@ -295,6 +301,7 @@
       if (place === 'organ' && !ORGAN_TYPES.includes(task.placeType)) return false;
       if (place === 'other' && task.placeType !== 'Другое' && task.placeType !== 'Иной орган') return false;
       if (place === 'court' && court && task.place !== court) return false;
+      if (place === 'court' && where !== 'all' && task.where !== where) return false;
       if (metro && taskMetro(task) !== metro) return false;
       if (priority !== 'all' && task.priority !== priority) return false;
       return true;
