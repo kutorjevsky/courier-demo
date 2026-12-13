@@ -46,7 +46,7 @@ var LISTS = {
   'Где дело': ['Канцелярия', 'У судьи', 'Архив', 'Неизвестно'],
   'Категория задания': ['Подать документ', 'Получить документ', 'Узнать информацию', 'Ознакомиться с материалом', 'Подписать / заверить', 'Другое'],
   'Приоритет': ['Низкий', 'Средний', 'Высокий'],
-  'Статус': ['Новое', 'Распределено', 'В работе', 'Выполнено', 'Не выполнено', 'Отменено'],
+  'Статус': ['Новое', 'Распределено', 'В работе', 'Приостановлено', 'Выполнено', 'Не выполнено', 'Отменено'],
   'Доверенность': ['ОК', 'Без права передоверия', 'Истекла', 'Не найдена']
 };
 var ROLE_KEYS = {
@@ -124,6 +124,7 @@ function doPost(e) {
     if (method === 'whoami') data = whoami(user);
     else if (method === 'lookupContract') data = lookupRegistryContract_(user,args[0]);
     else if (method === 'searchAgencies') data = searchRegistryAgencies_(user,args[0],args[1]);
+    else if (method === 'listCourts') data = listCourts_(user);
     else if (method === 'listTasks') data = listTasks(user, args);
     else if (method === 'createTask') data = createTask(user, args[0] || {});
     else if (method === 'updateTask') data = updateTask(user, args[0] || {});
@@ -267,7 +268,7 @@ function updateTaskLocked(user, patch, id) {
   if (user.role === 'courier' && (Object.keys(patch).some(function(k){return ['id','result','status'].indexOf(k)<0;}) ||
       (patch.status != null && patch.status !== 'Выполнено'))) throw new Error('Недоступно: исполнитель может внести результат или отметить выполнение.');
   if (user.role === 'rep' && (Object.keys(patch).some(function(k){return ['id','status','comment','details','categories','start','due','priority','where'].indexOf(k)<0;}) ||
-      (patch.status != null && ['Выполнено','Отменено'].indexOf(patch.status)<0))) throw new Error('Недоступно: представитель может закрыть только своё задание.');
+      (patch.status != null && ['Выполнено','Отменено','Приостановлено'].indexOf(patch.status)<0))) throw new Error('Недоступно: представитель может закрыть только своё задание.');
   var values = found.values.slice();
   if (patch.status != null) values[20] = oneOf(patch.status, LISTS['Статус'], 'Статус');
   var contentEdit=['details','categories','start','due','priority','where'].some(function(k){return patch[k]!=null;});
@@ -570,6 +571,14 @@ function contractsBook_() {
   if (!id) fail_('Реестр договоров не настроен.');
   return SpreadsheetApp.openById(id);
 }
+function listCourts_(user) {
+  if (user.role !== 'admin' && user.role !== 'rep') throw new Error('Недоступно: справочник судов.');
+  return addressRows_(sourceBook_()).filter(function(row) {
+    return row.type === 'court' && !/миров/i.test(row.name || '');
+  }).map(function(row) {
+    return {name: row.name, address: row.address || '', metro: row.metro || ''};
+  });
+}
 function searchRegistryAgencies_(user,place,query) {
   if (!['admin','rep'].includes(user.role)) throw new Error('Недоступно: справочник органов.');
   var type=placeCode_(place);
@@ -743,9 +752,13 @@ function addressKey_(v) {
 function addressRows_(db) {
   if(!db.getSheetByName('Адреса')) return [];
   const sh=getSheet_(db,'Адреса',ADDRESS_HEADERS_);
-  const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,ADDRESS_HEADERS_.length).getDisplayValues():[];
+  const width=Math.max(sh.getLastColumn(), ADDRESS_HEADERS_.length);
+  const head=sh.getRange(1,1,1,width).getDisplayValues()[0].map(function(x){return String(x||'').trim();});
+  const metroAt=head.findIndex(function(h){return /^метро$/i.test(h) || /станци[яи].*метро/i.test(h);});
+  const rows=sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,width).getDisplayValues():[];
   return rows.filter(r=>r[0]&&TYPES_.includes(r[1])&&r[2]).map(r=>({
-    id:r[0], type:r[1], name:r[2], address:r[3]||'', locality:r[4]||'', aliases:(r[5]||'').split('|')
+    id:r[0], type:r[1], name:r[2], address:r[3]||'', locality:r[4]||'', aliases:(r[5]||'').split('|'),
+    metro: metroAt>=0 ? String(r[metroAt]||'').trim() : ''
   }));
 }
 function matchAddress_(rows,type,name,id) {

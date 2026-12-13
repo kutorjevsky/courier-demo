@@ -16,19 +16,15 @@
   const WHERE = ['Канцелярия', 'У судьи', 'Архив', 'Неизвестно'];
   const CATEGORIES = ['Подать документ', 'Получить документ', 'Узнать информацию', 'Ознакомиться с материалом', 'Подписать / заверить', 'Другое'];
   const PRIORITIES = ['Низкий', 'Средний', 'Высокий'];
-  const STATUSES = ['Новое', 'Распределено', 'В работе', 'Выполнено', 'Не выполнено', 'Отменено'];
-  const URGENCY = [
-    ['all', 'Любая срочность'],
-    ['urgent', 'Срочно'],
-    ['today', 'Сегодня'],
-    ['week', 'На неделе'],
-    ['none', 'Без срока']
-  ];
+  const STATUSES = ['Новое', 'Распределено', 'В работе', 'Приостановлено', 'Выполнено', 'Не выполнено', 'Отменено'];
+  const ORGAN_TYPES = ['МВД / ГИБДД', 'МФЦ', 'ФССП', 'Орган государственной власти'];
 
   const byId = id => document.getElementById(id);
   let cabinetRole = 'courier';
   let activeLabel = '';
   let rows = [];
+  let courts = [];
+  let stations = [];
   let helpers = [];
   let repNames = [];
   let selfSurname = '', selfEmail = '', lookupData = null, agencies = [], lookupSerial = 0, officeSerial = 0;
@@ -61,14 +57,23 @@
   function unique(values) {
     return values.filter((value, index) => value && values.indexOf(value) === index);
   }
+  function overdue(task) {
+    return !!task.due && task.due < moscowDay(0);
+  }
   function matchesUrgency(task, key) {
     if (key === 'all') return true;
-    if (key === 'urgent') return task.priority === 'Высокий';
-    if (key === 'none') return !task.due;
+    if (!task.due) return false;
     const today = moscowDay(0);
-    if (key === 'today') return task.due === today;
-    if (key === 'week') return !!task.due && task.due >= today && task.due <= moscowDay(6);
+    if (key === 'today') return task.due <= today;
+    if (key === '3') return task.due > today && task.due <= moscowDay(3);
+    if (key === 'week') return task.due > today && task.due <= moscowDay(7);
+    if (key === 'month') return task.due > today && task.due <= moscowDay(30);
     return true;
+  }
+  function taskMetro(task) {
+    if (task.metro) return task.metro;
+    const hit = courts.find(court => court.metro && court.name === task.place);
+    return hit ? hit.metro : '';
   }
   function fill(root, tasks, mode) {
     root.replaceChildren();
@@ -78,82 +83,87 @@
     }
     for (const task of tasks) root.append(card(task, mode));
   }
-  function card(task, mode) {
-    const box = node('div', null, 'task-row');
-    const pills = node('div', null, 'pills');
-    pills.append(node('span', task.category || 'Без категории', 'pill'));
-    pills.append(node('span', task.status || 'Без статуса', 'pill quiet'));
-    box.append(pills);
-    box.append(node('p', [task.placeType, task.place].filter(Boolean).join(' · '), 'task-line'));
-    const where = [task.address, task.metro, task.hall && ('зал ' + task.hall), task.judge && ('судья ' + task.judge)].filter(Boolean).join(' · ');
-    if (where) box.append(node('p', where, 'task-line'));
-    if (task.where) box.append(node('p', 'Где дело: ' + task.where, 'task-line'));
-    box.append(node('p', 'Дело: ' + (task.caseNo || '—'), 'task-line'));
-    box.append(node('p', 'Договор: ' + (task.contract || '—'), 'task-line'));
-    box.append(node('p', 'Срок: ' + ru(task.due) + (task.priority ? ' · ' + task.priority : ''), 'task-line'));
-    box.append(node('p', 'Исполнитель: ' + (helpers.find(h=>h.email===task.assignee)?.surname || (task.assignee && 'Назначен') || 'Не назначен'), 'task-line'));
-    if(task.details) box.append(node('p', task.details, 'task-line'));
-    if(task.principal) box.append(node('p', 'Доверитель: '+task.principal, 'task-line'));
-    if(task.authorityScope || task.authoritySubstitution || task.authorityCheck) box.append(node('p', [task.authorityScope, task.authoritySubstitution && 'Передоверие: '+task.authoritySubstitution, task.authorityCheck].filter(Boolean).join(' · '), 'task-line'));
-    if(task.result) box.append(node('p', 'Результат: '+task.result, 'task-line'));
-    if(mode !== 'assign' && !['Выполнено','Отменено'].includes(task.status)) {
-      const editable = cabinetRole === 'admin' || cabinetRole === 'courier';
-      let resultInput;
-      if(editable) {
-        const label = node('label','Результат исполнения');
-        resultInput = node('textarea');
-        resultInput.value = task.result || ''; resultInput.maxLength = 2000;
-        label.append(resultInput);box.append(label);
-      }
-      const up = (label, patch) => {
-        const button = node('button',label);
-        button.type = 'button';
-        button.addEventListener('click',async ()=>{
-          button.disabled=true;
-          try {
-            await window.cabinetRpc('updateTask', {id:task.id,...patch()});
-            loaded=false;await refresh();
-          } catch(e) { box.append(node('p',e.message || 'Не удалось сохранить.', 'lead')); }
-          finally {button.disabled=false;}
-        });
-        box.append(button);
-      };
-      if(editable) up('Записать результат',()=>({result:resultInput.value}));
-      if(cabinetRole!=='courier') {
-        const edit = node('details');
-        edit.append(node('summary','Изменить задание'));
-        const details = node('textarea'); details.value = task.details || ''; details.maxLength=6000;
-        const dl = node('label','Суть задания'); dl.append(details);
-        const due = node('input'); due.type='date'; due.value=task.due || '';
-        const du = node('label','Крайний срок'); du.append(due);
-        edit.append(dl,du);
-        const save = node('button','Сохранить изменения'); save.type='button';
-        save.addEventListener('click',async ()=>{
-          save.disabled=true;
-          try {await window.cabinetRpc('updateTask',{id:task.id,details:details.value,due:due.value});loaded=false;await refresh();}
-          catch(e){edit.append(node('p',e.message||'Не удалось сохранить.', 'lead'));}
-          finally{save.disabled=false;}
-        });
-        edit.append(save);box.append(edit);
-      }
-      up('Отметить выполненным',()=>({status:'Выполнено',...(editable && resultInput.value ? {result:resultInput.value} : {})}));
-      if(cabinetRole!=='courier') up('Отметить неактуальным',()=>({status:'Отменено'}));
-    }
-    if (mode === 'assign') {
-      const label = node('label', 'Назначить');
-      const select = node('select');
-      select.dataset.id = task.id;
-      select.dataset.previous = task.assignee || '';
-      for (const person of [{email:'', surname:'Не назначен'}, ...helpers]) {
-        const opt = node('option', person.surname);
-        opt.value = person.email;
-        if (person.email === task.assignee) opt.selected = true;
-        select.append(opt);
-      }
-      label.append(select);
-      box.append(label);
-    }
+  function card(task) {
+    const box = node('article', null, 'task-card');
+    const chips = node('div', null, 'pills');
+    if (task.category) chips.append(node('span', task.category, 'pill'));
+    chips.append(node('span', task.status || 'Без статуса', 'pill quiet'));
+    if (task.where) chips.append(node('span', task.where, 'pill quiet'));
+    if (task.contract) chips.append(node('span', 'дог. ' + task.contract, 'pill quiet'));
+    box.append(chips);
+    const top = node('p', null, 'card-top');
+    if (task.principal) top.append(node('span', task.principal, 'card-name'));
+    if (task.place) top.append(node('span', task.place, 'card-place'));
+    const fine = [task.address && ('(' + task.address + ')'), taskMetro(task), task.judge, task.hall && ('зал ' + task.hall)].filter(Boolean).join(' · ');
+    if (fine) top.append(node('span', fine, 'card-fine'));
+    box.append(top);
+    const matter = [task.caseNo, task.details].filter(Boolean).join(' · ');
+    if (matter) box.append(node('p', matter, 'card-matter'));
+    const due = node('p', null, 'card-due' + (overdue(task) ? ' is-late' : ''));
+    due.append(node('span', overdue(task) ? 'Просрочено · до ' + ru(task.due) : 'Срок: ' + ru(task.due)));
+    due.append(node('span', 'Приоритет: ' + (task.priority || 'не указан').toLowerCase()));
+    box.append(due);
+    if (!['Выполнено', 'Отменено'].includes(task.status)) box.append(cardActions(task));
     return box;
+  }
+  function cardActions(task) {
+    const row = node('div', null, 'card-actions');
+    const canManage = cabinetRole === 'admin' || cabinetRole === 'rep';
+    const act = (label, className, run) => {
+      const button = node('button', label, className);
+      button.type = 'button';
+      button.addEventListener('click', async () => {
+        button.disabled = true;
+        try {
+          if (await run() === false) return;
+          loaded = false;
+          await refresh();
+        }
+        catch (error) { row.append(node('p', error.message || 'Не удалось сохранить.', 'lead')); }
+        finally { button.disabled = false; }
+      });
+      row.append(button);
+      return button;
+    };
+    if (canManage) {
+      const edit = node('button', 'Изменить', 'act-edit');
+      edit.type = 'button';
+      edit.addEventListener('click', () => openEdit(row.parentElement, task));
+      row.append(edit);
+    }
+    act('Исполнено', 'act-done', async () => { await window.cabinetRpc('updateTask', {id: task.id, status: 'Выполнено'}); });
+    if (canManage) {
+      act('Приостановить', 'act-pause', async () => { await window.cabinetRpc('updateTask', {id: task.id, status: 'Приостановлено'}); });
+      act('Отменить', 'act-cancel', async () => {
+        if (!window.confirm('Отменить задание?')) return false;
+        await window.cabinetRpc('updateTask', {id: task.id, status: 'Отменено'});
+      });
+    }
+    return row;
+  }
+  function openEdit(box, task) {
+    const old = box.querySelector('.card-edit');
+    if (old) { old.remove(); return; }
+    const form = node('div', null, 'card-edit');
+    const details = node('textarea'); details.value = task.details || ''; details.maxLength = 6000;
+    const detailsLabel = node('label', 'Суть задания'); detailsLabel.append(details);
+    const due = node('input'); due.type = 'date'; due.value = task.due || '';
+    const dueLabel = node('label', 'Срок окончания'); dueLabel.append(due);
+    const priority = node('select');
+    options(priority, PRIORITIES.map(value => [value, value]));
+    priority.value = task.priority || 'Средний';
+    const priorityLabel = node('label', 'Приоритет'); priorityLabel.append(priority);
+    const save = node('button', 'Сохранить', 'act-edit'); save.type = 'button';
+    save.addEventListener('click', async () => {
+      save.disabled = true;
+      try {
+        await window.cabinetRpc('updateTask', {id: task.id, details: details.value, due: due.value, priority: priority.value});
+        loaded = false; await refresh();
+      } catch (error) { form.append(node('p', error.message || 'Не удалось сохранить.', 'lead')); }
+      finally { save.disabled = false; }
+    });
+    form.append(detailsLabel, dueLabel, priorityLabel, save);
+    box.append(form);
   }
   function options(select, pairs) {
     const current = select.value;
@@ -182,40 +192,106 @@
     if (value === 'self') return task.creator === selfEmail || task.assignee === selfEmail;
     return task.rep === value || task.assignee === value;
   }
-  function selectFilter(label, id, pairs) {
+  function buildFilters() {
+    mountPanel(byId('registryFilters'));
+    mountPanel(byId('distributeFilters'));
+  }
+  function mountPanel(root) {
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = '1';
+    root.append(
+      miniSelect(root, 'urgency', 'Срочность', [['all', 'Любая срочность'], ['today', 'Сегодня'], ['3', '1–3 дня'], ['week', 'Неделя'], ['month', 'Месяц']]),
+      miniSelect(root, 'place', 'Тип места', [['all', 'Все типы'], ['court', 'Суд'], ['organ', 'Орган государственной власти'], ['other', 'Другое']]),
+      combo(root, 'court', 'Суд', () => unique([...courts.map(item => item.name), ...rows.filter(task => task.placeType === 'Суд').map(task => task.place)])),
+      combo(root, 'metro', 'Метро', () => stations.map(item => item.name), true),
+      miniSelect(root, 'priority', 'Приоритет', [['all', 'Любой'], ...PRIORITIES.map(value => [value, value])])
+    );
+    const reset = node('button', 'Сбросить', 'filter-reset');
+    reset.type = 'button';
+    reset.addEventListener('click', () => {
+      root.querySelectorAll('select').forEach(select => { select.value = 'all'; });
+      root.querySelectorAll('.combo input').forEach(input => { input.value = ''; input.dataset.value = ''; });
+      root.querySelectorAll('.combo-list').forEach(list => { list.hidden = true; });
+      root.querySelector('[data-key="court"]').hidden = true;
+      renderLists();
+    });
+    root.append(reset);
+    root.querySelector('[data-key="place"]').addEventListener('change', () => {
+      root.querySelector('[data-key="court"]').hidden = root.querySelector('[data-key="place"]').value !== 'court';
+      renderLists();
+    });
+  }
+  function miniSelect(root, key, label, pairs) {
     const wrap = node('label', label);
     const select = node('select');
-    select.id = id;
+    select.dataset.key = key;
     options(select, pairs);
-    select.addEventListener('change', () => { refresh(); });
+    select.addEventListener('change', () => renderLists());
     wrap.append(select);
     return wrap;
   }
-  function buildFilters() {
-    const root = byId('adminFilters');
-    if (root.childElementCount) return;
-    root.append(
-      selectFilter('Срочность', 'filterUrgency', URGENCY),
-      selectFilter('Тип места', 'filterGeo', [['all', 'Все места'], ...PLACE_TYPES.map(value => [value, value])]),
-      selectFilter('Метро', 'filterMetro', [['all', 'Все']]),
-      selectFilter('Категория', 'filterCategory', [['all', 'Все категории'], ...CATEGORIES.map(value => [value, value])]),
-      selectFilter('Статус', 'filterStatus', [['all', 'Все статусы'], ...STATUSES.map(value => [value, value])]),
-      selectFilter('Представитель', 'filterRep', [['all', 'Все']])
-    );
+  function combo(root, key, placeholder, source, colored) {
+    const wrap = node('div', null, 'combo');
+    wrap.dataset.key = key;
+    if (key === 'court') wrap.hidden = true;
+    const input = node('input');
+    input.type = 'text';
+    input.placeholder = placeholder;
+    input.autocomplete = 'off';
+    const list = node('div', null, 'combo-list');
+    list.hidden = true;
+    const paint = () => {
+      const query = input.value.trim().toLowerCase();
+      list.replaceChildren();
+      source().filter(name => !query || name.toLowerCase().includes(query)).slice(0, 12).forEach(name => {
+        const button = node('button', '', 'combo-item');
+        button.type = 'button';
+        if (colored) {
+          const station = stations.find(item => item.name === name);
+          (station?.lines || []).slice(0, 3).forEach(line => {
+            const dot = node('i', '', 'line-dot');
+            dot.style.background = '#' + line.color;
+            button.append(dot);
+          });
+        }
+        button.append(node('span', name));
+        button.addEventListener('click', () => {
+          input.value = name;
+          input.dataset.value = name;
+          list.hidden = true;
+          renderLists();
+        });
+        list.append(button);
+      });
+      list.hidden = !list.childElementCount;
+    };
+    input.addEventListener('input', () => { input.dataset.value = ''; paint(); renderLists(); });
+    input.addEventListener('focus', paint);
+    input.addEventListener('blur', () => setTimeout(() => { list.hidden = true; }, 150));
+    wrap.append(input, list);
+    return wrap;
   }
-  function refreshFilterChoices() {
-    options(byId('filterMetro'), [['all', 'Все'], ...unique(rows.map(task => task.metro)).map(value => [value, value])]);
-    options(byId('filterRep'), [['all', 'Все'], ...unique([...repNames, ...rows.map(task => task.rep)]).map(value => [value, value])]);
+  function panelValue(root, key) {
+    const select = root.querySelector(`select[data-key="${key}"]`);
+    if (select) return select.value;
+    const input = root.querySelector(`[data-key="${key}"] input`);
+    return input ? (input.dataset.value || '') : '';
   }
-  function filtered() {
-    return rows.filter(task => {
-      const category = byId('filterCategory').value;
-      if (!matchesUrgency(task, byId('filterUrgency').value)) return false;
-      if (byId('filterGeo').value !== 'all' && task.placeType !== byId('filterGeo').value) return false;
-      if (byId('filterMetro').value !== 'all' && task.metro !== byId('filterMetro').value) return false;
-      if (category !== 'all' && !String(task.category || '').split(',').map(item => item.trim()).includes(category)) return false;
-      if (byId('filterStatus').value !== 'all' && task.status !== byId('filterStatus').value) return false;
-      if (byId('filterRep').value !== 'all' && task.rep !== byId('filterRep').value) return false;
+  function applyFilters(list, root) {
+    if (!root || !root.dataset.ready) return list;
+    const urgency = panelValue(root, 'urgency');
+    const place = panelValue(root, 'place');
+    const court = panelValue(root, 'court');
+    const metro = panelValue(root, 'metro');
+    const priority = panelValue(root, 'priority');
+    return list.filter(task => {
+      if (!matchesUrgency(task, urgency)) return false;
+      if (place === 'court' && task.placeType !== 'Суд') return false;
+      if (place === 'organ' && !ORGAN_TYPES.includes(task.placeType)) return false;
+      if (place === 'other' && task.placeType !== 'Другое' && task.placeType !== 'Иной орган') return false;
+      if (place === 'court' && court && task.place !== court) return false;
+      if (metro && taskMetro(task) !== metro) return false;
+      if (priority !== 'all' && task.priority !== priority) return false;
       return true;
     });
   }
@@ -249,30 +325,37 @@
     fill(byId('mineList'), list);
   }
   function renderRegistry() {
-    const admin = cabinetRole === 'admin';
-    byId('filterBlock').hidden = !admin;
-    const wrap = byId('registryScopeWrap');
-    wrap.hidden = true;
-    let list = rows;
-    if (admin) list = filtered();
-    else if (cabinetRole === 'courier') list = list.filter(task => matchesScope(task, 'self'));
-    else if (byId('registryScope')) list = list.filter(task => matchesScope(task, byId('registryScope').value));
+    const list = applyFilters(rows, byId('registryFilters'));
     fill(byId('registryList'), list);
+    byId('registryCount').textContent = 'Найдено: ' + list.length;
     byId('liveJournal').hidden = true;
   }
-  function dayTasks() {
-    const day = byId('distributeDate').value || moscowDay(0);
-    return rows.filter(task => !['Выполнено','Отменено'].includes(task.status) && (task.assignedDate === day || (!task.assignedDate && task.due === day)));
-  }
   function renderDistribution() {
-    if (!byId('distributeDate').value) byId('distributeDate').value = moscowDay(0);
-    const open = dayTasks().filter(task => !task.assignee);
-    const assigned = dayTasks().filter(task => task.assignee);
-    byId('countOpen').textContent = String(open.length);
-    byId('countAssigned').textContent = String(assigned.length);
-    fill(byId('listOpen'), open, 'assign');
-    fill(byId('listAssigned'), assigned, 'assign');
-    if (loadError) byId('distributeNote').textContent = loadError;
+    const list = applyFilters(rows.filter(task => !['Выполнено', 'Отменено'].includes(task.status)), byId('distributeFilters'));
+    fill(byId('distributeList'), list);
+    byId('distributeCount').textContent = 'Найдено: ' + list.length;
+    if (loadError) {
+      byId('distributeNote').hidden = false;
+      byId('distributeNote').textContent = loadError;
+    }
+  }
+  function renderLists() {
+    renderSummary();
+    renderMine();
+    renderRegistry();
+    renderDistribution();
+  }
+  async function loadRefs() {
+    if (!stations.length) {
+      try { stations = (await (await fetch('/data/moscow-stations.json')).json()).stations || []; }
+      catch { stations = []; }
+    }
+    if (!courts.length && (cabinetRole === 'admin' || cabinetRole === 'rep') && typeof window.cabinetRpc === 'function') {
+      try {
+        const list = await window.cabinetRpc('listCourts');
+        if (Array.isArray(list)) courts = list;
+      } catch { courts = courts; }
+    }
   }
   async function loadRows(force) {
     if (!force && loaded) return;
@@ -309,12 +392,10 @@
     const token = ++refreshToken;
     await loadRows(false);
     if (token !== refreshToken) return;
+    await loadRefs();
+    if (token !== refreshToken) return;
     notes();
-    refreshFilterChoices();
-    renderSummary();
-    renderMine();
-    renderRegistry();
-    renderDistribution();
+    renderLists();
   }
   function showView(view, label) {
     for (const item of MENU) byId('view-' + item.view).hidden = true;
@@ -553,6 +634,7 @@
     if (banner.parentElement !== main) main.insertBefore(banner, byId('signIn'));
   }
   async function approveDay() {
+    if (!byId('distributeDate') || !byId('approveDay')) return;
     const note = byId('distributeNote');
     const day = byId('distributeDate').value || moscowDay(0);
     const selects = [...byId('view-distribute').querySelectorAll('select[data-id]')].filter(s=>s.value && s.value!==s.dataset.previous);
@@ -591,8 +673,7 @@
       byId('menuToggle').setAttribute('aria-expanded', String(open));
     });
     byId('openJournal').addEventListener('click', () => showView('registry', 'Реестр заданий'));
-    byId('distributeDate').addEventListener('change', () => { renderDistribution(); });
-    byId('approveDay').addEventListener('click', () => { approveDay(); });
+    if (byId('approveDay')) byId('approveDay').addEventListener('click', () => { approveDay(); });
   }
   function defaultView(role) {
     if (role === 'admin') return ['summary', 'Сводка'];
@@ -610,8 +691,8 @@
     document.body.classList.add('cabinet-open');
     const previous = activeLabel;
     buildNav();
-    byId('mineScopeWrap').replaceChildren();
-    byId('registryScopeWrap').replaceChildren();
+    if (byId('mineScopeWrap')) byId('mineScopeWrap').replaceChildren();
+    if (byId('registryScopeWrap')) byId('registryScopeWrap').replaceChildren();
     const keep = MENU.find(item => item.label === previous && item.roles.includes(cabinetRole));
     if (keep) showView(keep.view, keep.label);
     else {
