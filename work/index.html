@@ -112,7 +112,7 @@
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
-let portalToken='',googleAuth=null,googleProvider=null,authSDK=null;
+let portalToken='',googleAuth=null,googleProvider=null,authSDK=null,signingIn=false;
 const stateText=(x)=>{$('loginStatus').textContent=x;};
 function setSessionOff(){
  portalToken='';role='';tasks=[];
@@ -125,16 +125,17 @@ $('exitAccount').addEventListener('click',async ev=>{
  if(googleAuth)await authSDK.signOut(googleAuth).catch(()=>{});
  stateText('Вы вышли из кабинета.');$('submitLogin').focus();
 });
+async function adoptUser(user){
+ portalToken=await user.getIdToken();
+ if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();return true;}
+ portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Нет доступа. Выберите разрешённый рабочий аккаунт Google.');return false;
+}
 $('submitLogin').addEventListener('click',async()=>{
  if(!googleAuth||!googleProvider||$('submitLogin').disabled)return;
- $('submitLogin').disabled=true;stateText('Открываю выбор аккаунта Google…');
- try{
-  const {user}=await authSDK.signInWithPopup(googleAuth,googleProvider);
-  portalToken=await user.getIdToken();
-  if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();}
-  else{portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Нет доступа. Выберите разрешённый рабочий аккаунт Google.');}
- }catch(x){portalToken='';stateText(x.code==='auth/popup-blocked'?'Разрешите всплывающее окно для сайта и нажмите «Войти через Google» повторно.':x.code==='auth/popup-closed-by-user'?'Окно входа закрыто.':'Не удалось войти через Google. Попробуйте ещё раз.');}
- finally{$('submitLogin').disabled=false;}
+ $('submitLogin').disabled=true;signingIn=true;stateText('Открываю выбор аккаунта Google…');
+ try{const {user}=await authSDK.signInWithPopup(googleAuth,googleProvider);await adoptUser(user);}
+ catch(x){portalToken='';stateText(x.code==='auth/popup-blocked'?'Разрешите всплывающее окно для сайта и нажмите «Войти через Google» повторно.':x.code==='auth/popup-closed-by-user'?'Окно входа закрыто.':'Не удалось войти через Google. Попробуйте ещё раз.');}
+ finally{$('submitLogin').disabled=false;signingIn=false;}
 });
 const types={court:'Суд',police:'МВД / ГИБДД',mfc:'МФЦ',fssp:'ФССП',other:'Иной орган'};
 const loc={judge:'У судьи',office:'В канцелярии',archive:'В архиве',unknown:'Неизвестно'};
@@ -277,10 +278,17 @@ Promise.all([
  if(cfg.kind!=='google-work'||!/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.apiKey||'')||cfg.authDomain!==cfg.projectId+'.firebaseapp.com')throw Error('CONFIG');
  authSDK=sdk;
  googleAuth=sdk.getAuth(appSDK.initializeApp({apiKey:cfg.apiKey,authDomain:cfg.authDomain,projectId:cfg.projectId}));
- await sdk.setPersistence(googleAuth,sdk.inMemoryPersistence);
+ await sdk.setPersistence(googleAuth,sdk.browserLocalPersistence).catch(()=>sdk.setPersistence(googleAuth,sdk.browserSessionPersistence));
  googleProvider=new sdk.GoogleAuthProvider();
  googleProvider.setCustomParameters({prompt:'select_account'});
- $('submitLogin').disabled=false;stateText('');
+ sdk.onAuthStateChanged(googleAuth,async user=>{
+  if(signingIn)return;
+  if(!user){$('submitLogin').disabled=false;if(!portalToken)stateText('');return;}
+  if(portalToken)return;
+  $('submitLogin').disabled=true;stateText('Вхожу в сохранённый аккаунт…');
+  try{await adoptUser(user);}catch(x){portalToken='';stateText('Не удалось восстановить вход. Нажмите «Войти через Google».');}
+  finally{$('submitLogin').disabled=false;}
+ });
 }).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
 </script>
 <script src="/cabinet.js"></script>
