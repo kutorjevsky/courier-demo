@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мобильный помощник · LEVEL</title>
-<link rel="stylesheet" href="/cabinet.css?v=4">
+<link rel="stylesheet" href="/cabinet.css?v=5">
 </head>
 <body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><h1>Мобильный помощник</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
 <div id="shell" class="shell" hidden>
@@ -9,7 +9,7 @@
 <div class="shell-main">
 <div id="view-summary" class="view" hidden>
 <h2>Сводка</h2>
-<p class="example-banner">Пример данных — не реальные задания.</p>
+<p id="summaryNote" class="lead" hidden></p>
 <section>
 <div class="block-title"><h3>Задания на сегодня</h3><span id="countToday" class="count">0</span></div>
 <div id="listToday"></div>
@@ -30,14 +30,14 @@
 </div>
 <div id="view-mine" class="view" hidden>
 <h2>Мои задания</h2>
-<p class="example-banner">Пример данных — не реальные задания.</p>
+<p id="mineNote" class="lead" hidden></p>
 <div id="mineScopeWrap"></div>
 <div id="mineList"></div>
 </div>
 <div id="view-registry" class="view" hidden>
 <h2>Реестр заданий</h2>
 <p class="lead">Все задания. У администратора фильтры открыты ниже. Представитель переключает, чьи задания смотреть.</p>
-<p class="example-banner">Пример данных — не реальные задания.</p>
+<p id="registryNote" class="lead" hidden></p>
 <div id="filterBlock">
 <h3>Фильтры</h3>
 <div id="adminFilters" class="filters"></div>
@@ -51,11 +51,37 @@
 </div>
 <div id="view-create" class="view" hidden>
 <h2>Создать задание</h2>
-<p class="lead">Прежняя форма. После входа сохранение идёт в тот же сервис, что и раньше.</p>
+<p id="createNote" class="lead"></p>
+<form id="registryForm">
+<label>Тип места<select id="regPlaceType" required></select></label>
+<div id="regCourtFields" hidden>
+<label>Номер договора<input id="regContract" maxlength="70" autocomplete="off"></label>
+<button type="button" id="regFindContract">Найти договор</button>
+<label>Карточка дела<select id="regCaseChoice"></select></label>
+<p id="regCaseSummary" class="lead" role="status" aria-live="polite"></p>
+<label>Где дело<select id="regWhere"></select></label>
+</div>
+<div id="regOfficeFields" hidden>
+<label>Суд или орган<input id="regPlace" maxlength="350" autocomplete="off"></label>
+<button type="button" id="regFindAgency">Найти адрес</button>
+<label id="regAgencyWrap" hidden>Орган из справочника<select id="regAgency"></select></label>
+<p id="regAgencyStatus" class="lead" role="status"></p>
+</div>
+<fieldset class="plain"><legend>Категория задания</legend><div class="checks" id="regCategories"></div></fieldset>
+<label>Суть задания<textarea id="regDetails" maxlength="6000" required></textarea></label>
+<div class="grid">
+<label>Срок начала<input id="regStart" type="date"></label>
+<label>Срок окончания<input id="regDue" type="date" required></label>
+</div>
+<label class="checkline"><input id="regBooked" type="checkbox"> Есть запись на время</label>
+<label id="regWhenWrap" hidden>Дата и время записи<input id="regWhen" type="datetime-local"></label>
+<label>Приоритет<select id="regPriority" required></select></label>
+<button id="regSave" class="primary" type="submit">Сохранить задание</button>
+</form>
 </div>
 <div id="view-distribute" class="view" hidden>
 <h2>Распределение на день</h2>
-<p class="example-banner">Пример данных — не реальные задания. Утверждение остаётся в этом окне браузера и на сервер не отправляется.</p>
+<p id="distributeNote" class="lead"></p>
 <label class="date-field">Дата<input id="distributeDate" type="date"></label>
 <div class="day-columns">
 <section>
@@ -68,7 +94,6 @@
 </section>
 </div>
 <button type="button" id="approveDay" class="primary">Утвердить распределение</button>
-<p id="distributeNote" class="lead"></p>
 </div>
 <div id="view-refs" class="view" hidden>
 <h2>Справочники</h2>
@@ -128,7 +153,7 @@ $('exitAccount').addEventListener('click',async ev=>{
 async function adoptUser(user){
  portalToken=await user.getIdToken();
  if(await load(true)){$('exitAccount').hidden=false;stateText('');if(!$('new').hidden)$('new').focus();return true;}
- portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Нет доступа. Выберите разрешённый рабочий аккаунт Google.');return false;
+ portalToken='';await authSDK.signOut(googleAuth).catch(()=>{});stateText('Кабинет не открылся. Причина указана выше.');return false;
 }
 $('submitLogin').addEventListener('click',async()=>{
  if(!googleAuth||!googleProvider||$('submitLogin').disabled)return;
@@ -151,7 +176,7 @@ let role='', knownCouriers=null, offices=[], officeToken=0, tasks=[], current=nu
 function select(id,entries,selected=''){const e=$(id);e.replaceChildren();for(const [v,t] of entries){const opt=document.createElement('option');opt.value=v;opt.textContent=t;e.append(opt)}if(entries.some(x=>x[0]===selected))e.value=selected}
 function setBanner(text,error=false){$('banner').textContent=text;$('banner').classList.toggle('error',error)}
 function err(e){return String(e&&e.message||'Запрос не выполнен.').replace(/^Exception:\s*/,'')}
-const PILOT_API="https://script.google.com/macros/s/AKfycbxdD_6NnovjCpoQ7btHBcGvGnzxdYqbGra5bxjaQYd_4Tkd5GMG8RM7wpY7iVVh0ZUe/exec";
+const PILOT_API="https://script.google.com/macros/s/AKfycbx8dGxajIhJwe93L0-CquiMM0Dl99L8vHQzFeRAyksJtAdWHGhuN-PK27rMFEL0Kdef/exec";
 async function callPilot(method,args=[]){
  const activeToken=method==='config'?'':await googleAuth?.currentUser?.getIdToken();
  if(method!=='config'&&!activeToken)throw Error('Войдите через Google.');
@@ -160,6 +185,7 @@ async function callPilot(method,args=[]){
  if(reply.ok!==true)throw Error(reply.error||'Запрос не выполнен.');return reply.data;
 }
 function rpc(name,...args){if(!portalToken)return Promise.reject(Error('Войдите в кабинет.'));return callPilot(name,args);}
+window.cabinetRpc=rpc;
 function detail(item,fields){return Object.entries(fields).filter(([k])=>item[k]).map(([k,v])=>v+': '+item[k]).join('\n')}
 function card(){const c=choices?.cases.find(x=>x.key===$('caseKey').value);
 $('caseText').textContent=c?detail(c,cf)+(!c.address?'\nАдрес: нет однозначной записи в справочнике.':''):'';
@@ -244,7 +270,18 @@ form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind===
 try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
 catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
 field.focus();}
-async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('editor').hidden=true;$('taskArea').hidden=true;render();if(window.enterCabinet)enterCabinet(role,false);return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
+async function load(initial=false){
+ try{
+   const d=await rpc('whoami');
+   if(d.registry!==true || !['admin','rep','courier'].includes(d.role))throw Error('Новый реестр пока не подключён.');
+   role=d.role;
+   $('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель',courier:'Исполнитель'})[role];
+   $('signIn').hidden=true;$('new').hidden=true;$('editor').hidden=true;$('taskArea').hidden=true;
+   if(window.enterCabinet)enterCabinet(role);
+   return true;
+ }catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}
+   setBanner(err(e),true);return false;}
+}
 async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
 $('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
 const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
@@ -278,7 +315,7 @@ Promise.all([
  if(cfg.kind!=='google-work'||!/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.apiKey||'')||cfg.authDomain!==cfg.projectId+'.firebaseapp.com')throw Error('CONFIG');
  authSDK=sdk;
  googleAuth=sdk.getAuth(appSDK.initializeApp({apiKey:cfg.apiKey,authDomain:cfg.authDomain,projectId:cfg.projectId}));
- await sdk.setPersistence(googleAuth,sdk.browserLocalPersistence).catch(()=>sdk.setPersistence(googleAuth,sdk.browserSessionPersistence));
+ await sdk.setPersistence(googleAuth,sdk.inMemoryPersistence);
  googleProvider=new sdk.GoogleAuthProvider();
  googleProvider.setCustomParameters({prompt:'select_account'});
  sdk.onAuthStateChanged(googleAuth,async user=>{
@@ -291,6 +328,6 @@ Promise.all([
  });
 }).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
 </script>
-<script src="/cabinet.js?v=4"></script>
+<script src="/cabinet.js?v=6"></script>
 </body></html>
 

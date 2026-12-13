@@ -489,6 +489,13 @@ body.cabinet-open .topbar-inner { max-width: 1180px; }
 
 #approveDay { margin-top: 0.25rem; }
 
+.checkline { display: flex; align-items: center; gap: 0.55rem; }
+.checkline input { width: auto; margin: 0; }
+fieldset.plain { margin-top: 0.8rem; }
+#registryForm { margin-top: 0; }
+#registryForm > label,
+#registryForm .grid { margin-bottom: 0.75rem; }
+
 @media (max-width: 800px) {
   body.cabinet-open .menu-toggle { display: inline-flex; width: auto; }
   .shell { grid-template-columns: 1fr; padding-top: 0.5rem; }
