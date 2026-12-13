@@ -32,6 +32,8 @@ let saved;
 s.taskSheet=()=>({getRange:()=>({setValues:([[...cols]])=>{saved=cols;}})});
 assert.throws(()=>s.updateTaskLocked(rep,{id:'З-000001',approve:true},'З-000001'),/администратор/);
 assert.throws(()=>s.updateTaskLocked(helper,{id:'З-000001',status:'Отменено'},'З-000001'),/исполнитель/);
+assert.throws(()=>s.updateTaskLocked(helper,{id:'З-000001',status:'Приостановлено'},'З-000001'),/исполнитель/);
+s.updateTaskLocked(rep,{id:'З-000001',status:'Приостановлено'},'З-000001');assert.equal(saved[0],'Приостановлено');
 s.updateTaskLocked(helper,{id:'З-000001',result:'Получено',status:'Выполнено'},'З-000001');assert.equal(saved[0],'Выполнено');assert.equal(saved[4],'Получено');
 s.updateTaskLocked(rep,{id:'З-000001',details:'Новое описание',due:'2026-12-19'},'З-000001');assert.equal(saved[2],'Новое описание');
 assert.throws(()=>s.updateTaskLocked({...rep,email:'other@example.test'},{id:'З-000001',status:'Выполнено'},'З-000001'),/недоступно/);

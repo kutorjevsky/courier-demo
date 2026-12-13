@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мобильный помощник · LEVEL</title>
-<link rel="stylesheet" href="/cabinet.css?v=8">
+<link rel="stylesheet" href="/cabinet.css?v=12">
 </head>
 <body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><p class="brand">LEVEL</p><h1>Кабинет помощника</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
 <div id="shell" class="shell" hidden>
@@ -36,13 +36,9 @@
 </div>
 <div id="view-registry" class="view" hidden>
 <h2>Реестр заданий</h2>
-<p class="lead">Все задания. У администратора фильтры открыты ниже. Представитель переключает, чьи задания смотреть.</p>
 <p id="registryNote" class="lead" hidden></p>
-<div id="filterBlock">
-<h3>Фильтры</h3>
-<div id="adminFilters" class="filters"></div>
-</div>
-<div id="registryScopeWrap"></div>
+<div id="registryFilters" class="filter-panel"></div>
+<p id="registryCount" class="lead"></p>
 <div id="registryList"></div>
 <div id="liveJournal" hidden>
 <h2>Журнал поручений</h2>
@@ -94,19 +90,10 @@
 </div>
 <div id="view-distribute" class="view" hidden>
 <h2>Распределение на день</h2>
-<p id="distributeNote" class="lead"></p>
-<label class="date-field">Дата<input id="distributeDate" type="date"></label>
-<div class="day-columns">
-<section>
-<div class="block-title"><h3>Не назначены</h3><span id="countOpen" class="count">0</span></div>
-<div id="listOpen"></div>
-</section>
-<section>
-<div class="block-title"><h3>Назначены</h3><span id="countAssigned" class="count">0</span></div>
-<div id="listAssigned"></div>
-</section>
-</div>
-<button type="button" id="approveDay" class="primary">Утвердить распределение</button>
+<p id="distributeNote" class="lead" hidden></p>
+<div id="distributeFilters" class="filter-panel"></div>
+<p id="distributeCount" class="lead"></p>
+<div id="distributeList"></div>
 </div>
 <div id="view-refs" class="view" hidden>
 <h2>Справочники</h2>
@@ -362,6 +349,6 @@ Promise.all([
  });
 }).catch(()=>showSessionScreen('retry','Сервис входа пока недоступен.'));
 </script>
-<script src="/cabinet.js?v=8"></script>
+<script src="/cabinet.js?v=12"></script>
 </body></html>
 
