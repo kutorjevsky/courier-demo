@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Мобильный помощник · LEVEL</title>
-<link rel="stylesheet" href="/cabinet.css?v=4">
+<link rel="stylesheet" href="/cabinet.css?v=5">
 </head>
 <body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><h1>Мобильный помощник</h1><small id="who">Рабочий кабинет · вход через Google</small></div><button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="sidenav">Меню</button><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
 <div id="shell" class="shell" hidden>
@@ -9,7 +9,7 @@
 <div class="shell-main">
 <div id="view-summary" class="view" hidden>
 <h2>Сводка</h2>
-<p class="example-banner">Пример данных — не реальные задания.</p>
+<p id="summaryNote" class="lead" hidden></p>
 <section>
 <div class="block-title"><h3>Задания на сегодня</h3><span id="countToday" class="count">0</span></div>
 <div id="listToday"></div>
@@ -30,14 +30,14 @@
 </div>
 <div id="view-mine" class="view" hidden>
 <h2>Мои задания</h2>
-<p class="example-banner">Пример данных — не реальные задания.</p>
+<p id="mineNote" class="lead" hidden></p>
 <div id="mineScopeWrap"></div>
 <div id="mineList"></div>
 </div>
 <div id="view-registry" class="view" hidden>
 <h2>Реестр заданий</h2>
 <p class="lead">Все задания. У администратора фильтры открыты ниже. Представитель переключает, чьи задания смотреть.</p>
-<p class="example-banner">Пример данных — не реальные задания.</p>
+<p id="registryNote" class="lead" hidden></p>
 <div id="filterBlock">
 <h3>Фильтры</h3>
 <div id="adminFilters" class="filters"></div>
@@ -51,11 +51,32 @@
 </div>
 <div id="view-create" class="view" hidden>
 <h2>Создать задание</h2>
-<p class="lead">Прежняя форма. После входа сохранение идёт в тот же сервис, что и раньше.</p>
+<p id="createNote" class="lead"></p>
+<form id="registryForm">
+<label>Тип места<select id="regPlaceType" required></select></label>
+<label>Номер договора<input id="regContract" maxlength="70" autocomplete="off"></label>
+<label>Суд или орган<input id="regPlace" maxlength="350" required autocomplete="off"></label>
+<label>Адрес<input id="regAddress" maxlength="350" autocomplete="off"></label>
+<label>Метро<input id="regMetro" maxlength="120" autocomplete="off"></label>
+<label>Судья<input id="regJudge" maxlength="200" autocomplete="off"></label>
+<label>Зал<input id="regHall" maxlength="80" autocomplete="off"></label>
+<label>Номер дела<input id="regCase" maxlength="160" autocomplete="off"></label>
+<label>Где дело<select id="regWhere"></select></label>
+<fieldset class="plain"><legend>Категория задания</legend><div class="checks" id="regCategories"></div></fieldset>
+<label>Суть задания<textarea id="regDetails" maxlength="6000" required></textarea></label>
+<div class="grid">
+<label>Срок начала<input id="regStart" type="date"></label>
+<label>Срок окончания<input id="regDue" type="date" required></label>
+</div>
+<label class="checkline"><input id="regBooked" type="checkbox"> Есть запись на время</label>
+<label id="regWhenWrap" hidden>Дата и время записи<input id="regWhen" type="datetime-local"></label>
+<label>Приоритет<select id="regPriority" required></select></label>
+<button id="regSave" class="primary" type="submit">Сохранить задание</button>
+</form>
 </div>
 <div id="view-distribute" class="view" hidden>
 <h2>Распределение на день</h2>
-<p class="example-banner">Пример данных — не реальные задания. Утверждение остаётся в этом окне браузера и на сервер не отправляется.</p>
+<p id="distributeNote" class="lead"></p>
 <label class="date-field">Дата<input id="distributeDate" type="date"></label>
 <div class="day-columns">
 <section>
@@ -68,7 +89,6 @@
 </section>
 </div>
 <button type="button" id="approveDay" class="primary">Утвердить распределение</button>
-<p id="distributeNote" class="lead"></p>
 </div>
 <div id="view-refs" class="view" hidden>
 <h2>Справочники</h2>
@@ -160,6 +180,7 @@ async function callPilot(method,args=[]){
  if(reply.ok!==true)throw Error(reply.error||'Запрос не выполнен.');return reply.data;
 }
 function rpc(name,...args){if(!portalToken)return Promise.reject(Error('Войдите в кабинет.'));return callPilot(name,args);}
+window.cabinetRpc=rpc;
 function detail(item,fields){return Object.entries(fields).filter(([k])=>item[k]).map(([k,v])=>v+': '+item[k]).join('\n')}
 function card(){const c=choices?.cases.find(x=>x.key===$('caseKey').value);
 $('caseText').textContent=c?detail(c,cf)+(!c.address?'\nАдрес: нет однозначной записи в справочнике.':''):'';
@@ -244,7 +265,7 @@ form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind===
 try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
 catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
 field.focus();}
-async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('editor').hidden=true;$('taskArea').hidden=true;render();if(window.enterCabinet)enterCabinet(role,false);return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
+async function load(initial=false){try{const d=await rpc('listTasks');tasks=[];role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('editor').hidden=true;$('taskArea').hidden=true;render();if(window.enterCabinet)enterCabinet(role,false);return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;if(window.leaveCabinet)leaveCabinet();}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
 async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
 $('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
 const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
@@ -291,6 +312,6 @@ Promise.all([
  });
 }).catch(()=>stateText('Рабочий вход недоступен. Обновите страницу через минуту.'));
 </script>
-<script src="/cabinet.js?v=4"></script>
+<script src="/cabinet.js?v=5"></script>
 </body></html>
 

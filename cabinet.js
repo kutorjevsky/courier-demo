@@ -1,12 +1,8 @@
 'use strict';
-/* Post-login cabinet shell.
-   Role keys that exist in this page: admin, rep, courier.
-   Dashboard, task cards and day assignment use invented example rows only.
-   Approving a day does not call the server. */
+/* Cabinet after Google sign-in. Lists come from listTasks.
+   There is no sample data: an unreachable registry stays empty. */
 (function () {
-  const EXAMPLE = 'Пример данных — не реальные задания.';
-  const REPS = ['Иванов', 'Петрова', 'Смирнов', 'Орлова', 'Кузнецов'];
-  const SELF = { admin: '', rep: 'Иванов', courier: 'Кузнецов' };
+  const UNAVAILABLE = 'Реестр недоступен. Задания не показаны: веб-приложение реестра ещё не развёрнуто или не отвечает.';
   const MENU = [
     { view: 'summary', label: 'Сводка', roles: ['admin'] },
     { view: 'mine', label: 'Мои задания', roles: ['admin', 'rep', 'courier'] },
@@ -17,7 +13,11 @@
     { view: 'refs', label: 'Справочники', roles: ['admin'] },
     { view: 'users', label: 'Пользователи', roles: ['admin'] }
   ];
-  const GEO = { court: 'Суд', gov: 'Госорган', other: 'Иное' };
+  const PLACE_TYPES = ['Суд', 'Орган государственной власти', 'Другое'];
+  const WHERE = ['Канцелярия', 'У судьи', 'Архив'];
+  const CATEGORIES = ['Подать документ', 'Получить документ', 'Узнать информацию', 'Ознакомиться с материалом', 'Подписать / заверить', 'Другое'];
+  const PRIORITIES = ['Низкий', 'Средний', 'Высокий'];
+  const STATUSES = ['Новое', 'Распределено', 'В работе', 'Выполнено', 'Не выполнено', 'Отменено'];
   const URGENCY = [
     ['all', 'Любая срочность'],
     ['urgent', 'Срочно'],
@@ -25,15 +25,18 @@
     ['week', 'На неделе'],
     ['none', 'Без срока']
   ];
-  const CATEGORIES = ['Подать документ', 'Получить документ', 'Узнать информацию', 'Ознакомиться с материалом', 'Подписать / заверить', 'Другое'];
-  const STATUSES = ['Новое', 'В работе', 'Исполнено'];
 
   const byId = id => document.getElementById(id);
   let cabinetRole = 'courier';
-  let exampleMode = true;
   let activeLabel = '';
-  let rows = null;
+  let rows = [];
+  let helpers = [];
+  let repNames = [];
+  let selfSurname = '';
+  let loadError = '';
+  let loaded = false;
   let wired = false;
+  let refreshToken = 0;
 
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -41,67 +44,37 @@
     if (className) el.className = className;
     return el;
   }
-  function atNoon(offset) {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() + offset);
-    return d;
-  }
-  function iso(d) {
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return d.getFullYear() + '-' + m + '-' + day;
+  function moscowDay(offset) {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+    const y = Number(parts.find(part => part.type === 'year').value);
+    const m = Number(parts.find(part => part.type === 'month').value);
+    const d = Number(parts.find(part => part.type === 'day').value);
+    return new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
   }
   function ru(value) {
     if (!value) return 'Без срока';
-    const [y, m, d] = value.split('-');
-    return d + '.' + m + '.' + y;
+    const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? match[3] + '.' + match[2] + '.' + match[1] : String(value);
   }
-  function hoursAgo(h) { return Date.now() - h * 3600000; }
   function knownRole(role) {
     return role === 'admin' || role === 'rep' || role === 'courier' ? role : 'courier';
   }
-  function seed() {
-    const today = iso(atNoon(0));
-    const tomorrow = iso(atNoon(1));
-    const plus2 = iso(atNoon(2));
-    const plus3 = iso(atNoon(3));
-    return [
-      { id: 'e1', category: 'Подать документ', geo: 'court', city: 'Примерск', district: 'Центральный', place: 'Примерный районный суд', address: 'ул. Образцовая, д. 1, зал 2', caseNo: 'ПРИМЕР-ДЕЛО-01', contract: 'ДОГ-ПРИМЕР-01', due: today, rush: true, rep: 'Иванов', assignee: 'Иванов', status: 'В работе', created: hoursAgo(30) },
-      { id: 'e2', category: 'Получить документ', geo: 'gov', city: 'Примерск', district: 'Северный', place: 'Примерная инспекция', address: 'пр-т Демонстрационный, д. 8', caseNo: 'ПРИМЕР-ДЕЛО-02', contract: 'ДОГ-ПРИМЕР-02', due: today, rush: false, rep: 'Петрова', assignee: '', status: 'Новое', created: hoursAgo(3) },
-      { id: 'e3', category: 'Узнать информацию', geo: 'court', city: 'Примерск', district: 'Центральный', place: 'Примерный городской суд', address: 'ул. Учебная, д. 4, зал 1', caseNo: 'ПРИМЕР-ДЕЛО-03', contract: 'ДОГ-ПРИМЕР-03', due: tomorrow, rush: false, rep: 'Петрова', assignee: 'Петрова', status: 'В работе', created: hoursAgo(26) },
-      { id: 'e4', category: 'Подписать / заверить', geo: 'other', city: 'Образцов', district: 'Южный', place: 'Примерный МФЦ', address: 'ул. Типовая, д. 3', caseNo: 'ПРИМЕР-ДЕЛО-04', contract: 'ДОГ-ПРИМЕР-04', due: tomorrow, rush: true, rep: 'Орлова', assignee: 'Орлова', status: 'В работе', created: hoursAgo(5) },
-      { id: 'e5', category: 'Ознакомиться с материалом', geo: 'court', city: 'Примерск', district: 'Центральный', place: 'Примерный районный суд', address: 'ул. Образцовая, д. 1, зал 4', caseNo: 'ПРИМЕР-ДЕЛО-05', contract: 'ДОГ-ПРИМЕР-05', due: plus3, rush: false, rep: 'Иванов', assignee: 'Иванов', status: 'В работе', created: hoursAgo(48) },
-      { id: 'e6', category: 'Другое', geo: 'gov', city: 'Примерск', district: 'Северный', place: 'Примерная инспекция', address: 'пр-т Демонстрационный, д. 8', caseNo: 'ПРИМЕР-ДЕЛО-06', contract: 'ДОГ-ПРИМЕР-06', due: '', rush: false, rep: 'Смирнов', assignee: 'Смирнов', status: 'Новое', created: hoursAgo(2) },
-      { id: 'e7', category: 'Получить документ', geo: 'court', city: 'Образцов', district: 'Южный', place: 'Примерный городской суд', address: 'ул. Учебная, д. 4, зал 3', caseNo: 'ПРИМЕР-ДЕЛО-07', contract: 'ДОГ-ПРИМЕР-07', due: today, rush: true, rep: 'Кузнецов', assignee: 'Кузнецов', status: 'В работе', created: hoursAgo(10) },
-      { id: 'e8', category: 'Подать документ', geo: 'gov', city: 'Примерск', district: 'Северный', place: 'Примерная инспекция', address: 'пр-т Демонстрационный, д. 8', caseNo: 'ПРИМЕР-ДЕЛО-08', contract: 'ДОГ-ПРИМЕР-08', due: tomorrow, rush: false, rep: 'Петрова', assignee: '', status: 'Новое', created: hoursAgo(40) },
-      { id: 'e9', category: 'Узнать информацию', geo: 'other', city: 'Образцов', district: 'Южный', place: 'Примерный МФЦ', address: 'ул. Типовая, д. 3, окно 2', caseNo: 'ПРИМЕР-ДЕЛО-09', contract: 'ДОГ-ПРИМЕР-09', due: plus2, rush: false, rep: 'Смирнов', assignee: 'Смирнов', status: 'Исполнено', created: hoursAgo(20) }
-    ];
-  }
-  function data() {
-    if (!rows) rows = seed();
-    return rows;
+  function unique(values) {
+    return values.filter((value, index) => value && values.indexOf(value) === index);
   }
   function matchesUrgency(task, key) {
     if (key === 'all') return true;
-    if (key === 'urgent') return !!task.rush;
+    if (key === 'urgent') return task.priority === 'Высокий';
     if (key === 'none') return !task.due;
-    const today = iso(atNoon(0));
+    const today = moscowDay(0);
     if (key === 'today') return task.due === today;
-    if (key === 'week') return !!task.due && task.due >= today && task.due <= iso(atNoon(6));
+    if (key === 'week') return !!task.due && task.due >= today && task.due <= moscowDay(6);
     return true;
-  }
-  function urgencyText(task) {
-    if (task.rush) return 'Срочно';
-    if (!task.due) return 'Без срока';
-    if (task.due === iso(atNoon(0))) return 'Сегодня';
-    if (task.due <= iso(atNoon(6))) return 'На неделе';
-    return 'По сроку';
   }
   function fill(root, tasks, mode) {
     root.replaceChildren();
     if (!tasks.length) {
-      root.append(node('p', 'В примере нет таких заданий.', 'lead'));
+      if (!loadError) root.append(node('p', 'Заданий нет.', 'lead'));
       return;
     }
     for (const task of tasks) root.append(card(task, mode));
@@ -109,20 +82,23 @@
   function card(task, mode) {
     const box = node('div', null, 'task-row');
     const pills = node('div', null, 'pills');
-    pills.append(node('span', task.category, 'pill'));
-    pills.append(node('span', task.status, 'pill quiet'));
+    pills.append(node('span', task.category || 'Без категории', 'pill'));
+    pills.append(node('span', task.status || 'Без статуса', 'pill quiet'));
     box.append(pills);
-    box.append(node('p', GEO[task.geo] + ' · ' + task.place, 'task-line'));
-    box.append(node('p', task.address, 'task-line'));
-    box.append(node('p', 'Дело: ' + task.caseNo, 'task-line'));
-    box.append(node('p', 'Договор: ' + task.contract, 'task-line'));
-    box.append(node('p', 'Срок: ' + ru(task.due) + ' · ' + urgencyText(task), 'task-line'));
+    box.append(node('p', [task.placeType, task.place].filter(Boolean).join(' · '), 'task-line'));
+    const where = [task.address, task.metro, task.hall && ('зал ' + task.hall), task.judge && ('судья ' + task.judge)].filter(Boolean).join(' · ');
+    if (where) box.append(node('p', where, 'task-line'));
+    if (task.where) box.append(node('p', 'Где дело: ' + task.where, 'task-line'));
+    box.append(node('p', 'Дело: ' + (task.caseNo || '—'), 'task-line'));
+    box.append(node('p', 'Договор: ' + (task.contract || '—'), 'task-line'));
+    box.append(node('p', 'Срок: ' + ru(task.due) + (task.priority ? ' · ' + task.priority : ''), 'task-line'));
     box.append(node('p', 'Исполнитель: ' + (task.assignee || 'Не назначен'), 'task-line'));
     if (mode === 'assign') {
       const label = node('label', 'Назначить');
       const select = node('select');
       select.dataset.id = task.id;
-      for (const name of ['', ...REPS]) {
+      const names = unique(['', task.assignee, ...helpers]);
+      for (const name of names) {
         const opt = node('option', name || 'Не назначен');
         opt.value = name;
         if (name === task.assignee) opt.selected = true;
@@ -133,82 +109,83 @@
     }
     return box;
   }
-  function scopeControl(id, includeAll, initial) {
-    const wrap = node('label', 'Чьи задания');
-    const select = node('select');
-    select.id = id;
-    const options = [];
-    if (cabinetRole !== 'admin') options.push(['self', 'Мои задания']);
-    for (const name of REPS) {
-      if (cabinetRole !== 'admin' && name === SELF[cabinetRole]) continue;
-      options.push([name, name]);
-    }
-    if (includeAll) options.push(['all', 'Все']);
-    for (const [value, text] of options) {
+  function options(select, pairs) {
+    const current = select.value;
+    select.replaceChildren();
+    for (const [value, text] of pairs) {
       const opt = node('option', text);
       opt.value = value;
       select.append(opt);
     }
+    if ([...select.options].some(opt => opt.value === current)) select.value = current;
+  }
+  function scopeControl(id, initial) {
+    const wrap = node('label', 'Чьи задания');
+    const select = node('select');
+    select.id = id;
+    const names = unique([selfSurname, ...repNames, ...rows.map(task => task.rep)]).filter(name => name && name !== selfSurname);
+    const pairs = [['self', 'Мои задания'], ...names.map(name => [name, name]), ['all', 'Все']];
+    options(select, pairs);
     select.value = initial;
-    select.addEventListener('change', refresh);
+    select.addEventListener('change', () => { refresh(); });
     wrap.append(select);
     return wrap;
   }
   function matchesScope(task, value) {
     if (value === 'all') return true;
-    if (value === 'self') return task.rep === SELF[cabinetRole] || task.assignee === SELF[cabinetRole];
+    if (value === 'self') return task.rep === selfSurname || task.assignee === selfSurname;
     return task.rep === value || task.assignee === value;
   }
   function selectFilter(label, id, pairs) {
     const wrap = node('label', label);
     const select = node('select');
     select.id = id;
-    for (const [value, text] of pairs) {
-      const opt = node('option', text);
-      opt.value = value;
-      select.append(opt);
-    }
-    select.addEventListener('change', refresh);
+    options(select, pairs);
+    select.addEventListener('change', () => { refresh(); });
     wrap.append(select);
     return wrap;
   }
   function buildFilters() {
     const root = byId('adminFilters');
     if (root.childElementCount) return;
-    const cities = ['all', 'Примерск', 'Образцов', 'Центральный', 'Северный', 'Южный'];
     root.append(
       selectFilter('Срочность', 'filterUrgency', URGENCY),
-      selectFilter('Место', 'filterGeo', [['all', 'Все места'], ['court', 'Суд'], ['gov', 'Госорган'], ['other', 'Иное']]),
-      selectFilter('Город или район', 'filterCity', cities.map(v => [v, v === 'all' ? 'Все' : v])),
-      selectFilter('Категория', 'filterCategory', [['all', 'Все категории'], ...CATEGORIES.map(v => [v, v])]),
-      selectFilter('Статус', 'filterStatus', [['all', 'Все статусы'], ...STATUSES.map(v => [v, v])]),
-      selectFilter('Представитель', 'filterRep', [['all', 'Все'], ...REPS.map(v => [v, v])])
+      selectFilter('Тип места', 'filterGeo', [['all', 'Все места'], ...PLACE_TYPES.map(value => [value, value])]),
+      selectFilter('Метро', 'filterMetro', [['all', 'Все']]),
+      selectFilter('Категория', 'filterCategory', [['all', 'Все категории'], ...CATEGORIES.map(value => [value, value])]),
+      selectFilter('Статус', 'filterStatus', [['all', 'Все статусы'], ...STATUSES.map(value => [value, value])]),
+      selectFilter('Представитель', 'filterRep', [['all', 'Все']])
     );
   }
+  function refreshFilterChoices() {
+    options(byId('filterMetro'), [['all', 'Все'], ...unique(rows.map(task => task.metro)).map(value => [value, value])]);
+    options(byId('filterRep'), [['all', 'Все'], ...unique([...repNames, ...rows.map(task => task.rep)]).map(value => [value, value])]);
+  }
   function filtered() {
-    return data().filter(task => {
-      const urgency = byId('filterUrgency').value;
-      const geo = byId('filterGeo').value;
-      const city = byId('filterCity').value;
+    return rows.filter(task => {
       const category = byId('filterCategory').value;
-      const status = byId('filterStatus').value;
-      const rep = byId('filterRep').value;
-      if (!matchesUrgency(task, urgency)) return false;
-      if (geo !== 'all' && task.geo !== geo) return false;
-      if (city !== 'all' && task.city !== city && task.district !== city) return false;
-      if (category !== 'all' && task.category !== category) return false;
-      if (status !== 'all' && task.status !== status) return false;
-      if (rep !== 'all' && task.rep !== rep && task.assignee !== rep) return false;
+      if (!matchesUrgency(task, byId('filterUrgency').value)) return false;
+      if (byId('filterGeo').value !== 'all' && task.placeType !== byId('filterGeo').value) return false;
+      if (byId('filterMetro').value !== 'all' && task.metro !== byId('filterMetro').value) return false;
+      if (category !== 'all' && !String(task.category || '').split(',').map(item => item.trim()).includes(category)) return false;
+      if (byId('filterStatus').value !== 'all' && task.status !== byId('filterStatus').value) return false;
+      if (byId('filterRep').value !== 'all' && task.rep !== byId('filterRep').value) return false;
       return true;
     });
   }
+  function notes() {
+    for (const id of ['summaryNote', 'mineNote', 'registryNote']) {
+      byId(id).hidden = !loadError;
+      byId(id).textContent = loadError;
+    }
+  }
   function renderSummary() {
-    const today = iso(atNoon(0));
-    const tomorrow = iso(atNoon(1));
-    const since = Date.now() - 24 * 3600000;
-    const todayRows = data().filter(t => t.due === today);
-    const tomorrowRows = data().filter(t => t.due === tomorrow);
-    const fresh = data().filter(t => t.created >= since);
+    const today = moscowDay(0);
+    const tomorrow = moscowDay(1);
+    const since = Date.now() - 24 * 60 * 60 * 1000;
+    const todayRows = rows.filter(task => task.due === today);
+    const tomorrowRows = rows.filter(task => task.due === tomorrow);
+    const fresh = rows.filter(task => task.created >= since);
     byId('countToday').textContent = String(todayRows.length);
     byId('countTomorrow').textContent = String(tomorrowRows.length);
     byId('countNew').textContent = String(fresh.length);
@@ -219,12 +196,10 @@
   function renderMine() {
     const wrap = byId('mineScopeWrap');
     wrap.hidden = cabinetRole === 'courier';
-    if (!wrap.childElementCount && cabinetRole !== 'courier') {
-      wrap.append(scopeControl('mineScope', true, cabinetRole === 'admin' ? 'all' : 'self'));
-    }
-    let list = data();
-    if (cabinetRole === 'courier') list = list.filter(t => matchesScope(t, 'self'));
-    else if (byId('mineScope')) list = list.filter(t => matchesScope(t, byId('mineScope').value));
+    if (!wrap.childElementCount && cabinetRole !== 'courier') wrap.append(scopeControl('mineScope', cabinetRole === 'admin' ? 'all' : 'self'));
+    let list = rows;
+    if (cabinetRole === 'courier') list = list.filter(task => matchesScope(task, 'self'));
+    else if (byId('mineScope')) list = list.filter(task => matchesScope(task, byId('mineScope').value));
     fill(byId('mineList'), list);
   }
   function renderRegistry() {
@@ -232,29 +207,64 @@
     byId('filterBlock').hidden = !admin;
     const wrap = byId('registryScopeWrap');
     wrap.hidden = admin || cabinetRole === 'courier';
-    if (!admin && cabinetRole !== 'courier' && !wrap.childElementCount) wrap.append(scopeControl('registryScope', true, 'all'));
-    let list = data();
+    if (!admin && cabinetRole !== 'courier' && !wrap.childElementCount) wrap.append(scopeControl('registryScope', 'all'));
+    let list = rows;
     if (admin) list = filtered();
-    else if (cabinetRole === 'courier') list = list.filter(t => matchesScope(t, 'self'));
-    else if (byId('registryScope')) list = list.filter(t => matchesScope(t, byId('registryScope').value));
+    else if (cabinetRole === 'courier') list = list.filter(task => matchesScope(task, 'self'));
+    else if (byId('registryScope')) list = list.filter(task => matchesScope(task, byId('registryScope').value));
     fill(byId('registryList'), list);
-    byId('liveJournal').hidden = exampleMode;
-    byId('taskArea').hidden = exampleMode;
+    byId('liveJournal').hidden = true;
   }
   function dayTasks() {
-    const day = byId('distributeDate').value || iso(atNoon(0));
-    return data().filter(t => t.due === day);
+    const day = byId('distributeDate').value || moscowDay(0);
+    return rows.filter(task => task.assignedDate === day || (!task.assignedDate && task.due === day));
   }
   function renderDistribution() {
-    if (!byId('distributeDate').value) byId('distributeDate').value = iso(atNoon(0));
-    const open = dayTasks().filter(t => !t.assignee);
-    const assigned = dayTasks().filter(t => t.assignee);
+    if (!byId('distributeDate').value) byId('distributeDate').value = moscowDay(0);
+    const open = dayTasks().filter(task => !task.assignee);
+    const assigned = dayTasks().filter(task => task.assignee);
     byId('countOpen').textContent = String(open.length);
     byId('countAssigned').textContent = String(assigned.length);
     fill(byId('listOpen'), open, 'assign');
     fill(byId('listAssigned'), assigned, 'assign');
+    if (loadError) byId('distributeNote').textContent = loadError;
   }
-  function refresh() {
+  async function loadRows(force) {
+    if (!force && loaded) return;
+    if (typeof window.cabinetRpc !== 'function') {
+      rows = [];
+      loadError = UNAVAILABLE;
+      loaded = false;
+      return;
+    }
+    try {
+      const data = await window.cabinetRpc('listTasks', cabinetRole === 'courier' ? 'mine' : 'all');
+      if (!data || data.registry !== true) {
+        rows = [];
+        helpers = [];
+        repNames = [];
+        loadError = 'Новый реестр ещё не развёрнут. Задания не показаны.';
+        loaded = false;
+        return;
+      }
+      rows = data.tasks || [];
+      helpers = data.helpers || [];
+      repNames = data.reps || [];
+      selfSurname = data.surname || '';
+      loadError = '';
+      loaded = true;
+    } catch (error) {
+      rows = [];
+      loadError = 'Реестр недоступен. ' + (error && error.message ? error.message : 'Сервер не ответил.');
+      loaded = false;
+    }
+  }
+  async function refresh() {
+    const token = ++refreshToken;
+    await loadRows(false);
+    if (token !== refreshToken) return;
+    notes();
+    refreshFilterChoices();
     renderSummary();
     renderMine();
     renderRegistry();
@@ -270,22 +280,11 @@
       if (on) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
-    if (view === 'create') openCreate();
+    if (view === 'create') byId('regPlaceType').focus();
     if (window.matchMedia('(max-width: 800px)').matches) {
       byId('shell').classList.remove('nav-open');
       byId('menuToggle').setAttribute('aria-expanded', 'false');
     }
-  }
-  function openCreate() {
-    const editor = byId('editor');
-    editor.hidden = false;
-    if (exampleMode) {
-      byId('new').hidden = false;
-      byId('taskForm').hidden = false;
-      byId('heading').textContent = 'Новое задание';
-      return;
-    }
-    if (!byId('new').hidden) byId('new').click();
   }
   function buildNav() {
     const nav = byId('sidenav');
@@ -300,75 +299,158 @@
       nav.append(button);
     }
   }
-  function placeExisting() {
-    const create = byId('view-create');
-    const live = byId('liveJournal');
-    const editor = byId('editor');
-    const taskArea = byId('taskArea');
-    const tasks = byId('tasks');
-    const banner = byId('banner');
-    if (editor.parentElement !== create) create.append(editor);
-    if (taskArea.parentElement !== live) live.append(taskArea, tasks);
+  function optionList(select, values, placeholder) {
+    select.replaceChildren();
+    if (placeholder) {
+      const empty = node('option', placeholder);
+      empty.value = '';
+      select.append(empty);
+    }
+    for (const value of values) {
+      const opt = node('option', value);
+      opt.value = value;
+      select.append(opt);
+    }
+  }
+  function initForm() {
+    if (byId('regPlaceType').childElementCount) return;
+    optionList(byId('regPlaceType'), PLACE_TYPES, 'Выберите тип места');
+    optionList(byId('regWhere'), WHERE, 'Не выбрано');
+    optionList(byId('regPriority'), PRIORITIES, 'Выберите приоритет');
+    const box = byId('regCategories');
+    for (const name of CATEGORIES) {
+      const label = node('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = name;
+      label.append(input, document.createTextNode(name));
+      box.append(label);
+    }
+    byId('regBooked').addEventListener('change', () => {
+      byId('regWhenWrap').hidden = !byId('regBooked').checked;
+    });
+    byId('registryForm').addEventListener('submit', submitTask);
+  }
+  async function submitTask(event) {
+    event.preventDefault();
+    const categories = [...byId('regCategories').querySelectorAll('input:checked')].map(input => input.value);
+    const note = byId('createNote');
+    if (!categories.length) {
+      note.textContent = 'Выберите хотя бы одну категорию.';
+      return;
+    }
+    const payload = {
+      placeType: byId('regPlaceType').value,
+      contract: byId('regContract').value,
+      place: byId('regPlace').value,
+      address: byId('regAddress').value,
+      metro: byId('regMetro').value,
+      judge: byId('regJudge').value,
+      hall: byId('regHall').value,
+      caseNo: byId('regCase').value,
+      where: byId('regWhere').value,
+      categories: categories,
+      details: byId('regDetails').value,
+      start: byId('regStart').value,
+      due: byId('regDue').value,
+      booked: byId('regBooked').checked,
+      appointmentAt: byId('regWhen').value,
+      priority: byId('regPriority').value
+    };
+    byId('regSave').disabled = true;
+    note.textContent = 'Сохраняю задание…';
+    try {
+      const saved = await window.cabinetRpc('createTask', payload);
+      if (!saved || saved.registry !== true) throw new Error('Новый реестр ещё не развёрнут.');
+      byId('registryForm').reset();
+      byId('regWhenWrap').hidden = true;
+      note.textContent = 'Задание ' + saved.id + ' записано в реестр.';
+      loaded = false;
+      await refresh();
+      showView('registry', 'Реестр заданий');
+    } catch (error) {
+      note.textContent = error && error.message ? error.message : 'Не удалось сохранить задание.';
+    } finally {
+      byId('regSave').disabled = false;
+    }
+  }
+  function placeBanner() {
     const main = byId('shell').querySelector('.shell-main');
+    const banner = byId('banner');
     if (banner.parentElement !== main) main.prepend(banner);
   }
-  function restoreExisting() {
+  function restoreBanner() {
     const main = document.querySelector('body > main');
-    const signIn = byId('signIn');
     const banner = byId('banner');
-    if (banner.parentElement !== main) main.insertBefore(banner, signIn);
-    main.append(byId('editor'), byId('taskArea'), byId('tasks'));
+    if (banner.parentElement !== main) main.insertBefore(banner, byId('signIn'));
+  }
+  async function approveDay() {
+    const note = byId('distributeNote');
+    const day = byId('distributeDate').value || moscowDay(0);
+    const selects = [...byId('view-distribute').querySelectorAll('select[data-id]')];
+    if (!selects.length) {
+      note.textContent = 'На эту дату нет заданий.';
+      return;
+    }
+    byId('approveDay').disabled = true;
+    note.textContent = 'Записываю распределение…';
+    try {
+      for (const select of selects) {
+        const saved = await window.cabinetRpc('updateTask', {
+          id: select.dataset.id,
+          assignee: select.value,
+          assignedDate: day,
+          approve: true
+        });
+        if (!saved || saved.registry !== true) throw new Error('Новый реестр ещё не развёрнут.');
+      }
+      note.textContent = 'Распределение записано в реестр.';
+      loaded = false;
+      await refresh();
+    } catch (error) {
+      note.textContent = error && error.message ? error.message : 'Не удалось утвердить распределение.';
+    } finally {
+      byId('approveDay').disabled = false;
+    }
   }
   function wire() {
     if (wired) return;
     wired = true;
     buildFilters();
+    initForm();
     byId('menuToggle').addEventListener('click', () => {
       const open = byId('shell').classList.toggle('nav-open');
       byId('menuToggle').setAttribute('aria-expanded', String(open));
     });
     byId('openJournal').addEventListener('click', () => showView('registry', 'Реестр заданий'));
-    byId('distributeDate').addEventListener('change', () => {
-      byId('distributeNote').textContent = '';
-      renderDistribution();
-    });
-    byId('approveDay').addEventListener('click', () => {
-      for (const select of byId('view-distribute').querySelectorAll('select[data-id]')) {
-        const task = data().find(item => item.id === select.dataset.id);
-        if (task) task.assignee = select.value;
-      }
-      byId('distributeNote').textContent = 'Утверждено только в этом окне браузера. На сервер ничего не отправлено.';
-      refresh();
-    });
+    byId('distributeDate').addEventListener('change', () => { renderDistribution(); });
+    byId('approveDay').addEventListener('click', () => { approveDay(); });
   }
   function defaultView(role) {
     if (role === 'admin') return ['summary', 'Сводка'];
     return ['mine', 'Мои задания'];
   }
-  window.enterCabinet = function (role, example) {
+  window.enterCabinet = function (role) {
     cabinetRole = knownRole(role);
-    exampleMode = example !== false;
+    loaded = false;
     wire();
-    placeExisting();
+    placeBanner();
+    byId('editor').hidden = true;
     byId('signIn').hidden = true;
     byId('shell').hidden = false;
-    byId('exitAccount').hidden = exampleMode;
+    byId('exitAccount').hidden = false;
     document.body.classList.add('cabinet-open');
-    if (exampleMode) {
-      const who = { admin: 'Администратор', rep: 'Представитель', courier: 'Помощник' }[cabinetRole];
-      byId('who').textContent = 'Пример · ' + who + ' · не сервер';
-    }
     const previous = activeLabel;
     buildNav();
     byId('mineScopeWrap').replaceChildren();
     byId('registryScopeWrap').replaceChildren();
-    refresh();
     const keep = MENU.find(item => item.label === previous && item.roles.includes(cabinetRole));
     if (keep) showView(keep.view, keep.label);
     else {
       const [view, label] = defaultView(cabinetRole);
       showView(view, label);
     }
+    refresh();
   };
   window.leaveCabinet = function () {
     document.body.classList.remove('cabinet-open');
@@ -376,6 +458,8 @@
     byId('shell').classList.remove('nav-open');
     byId('menuToggle').setAttribute('aria-expanded', 'false');
     activeLabel = '';
-    restoreExisting();
+    loaded = false;
+    rows = [];
+    restoreBanner();
   };
 })();
