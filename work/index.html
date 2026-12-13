@@ -1,27 +1,11 @@
 <!doctype html>
 <html lang="ru"><head><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Курьер • LEVEL</title>
-<style>
-:root{color:#17263a;background:#edf2f8;font:16px/1.45 system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0}header{background:#142c49;color:#fff;padding:1.55rem 1rem}
-header>div,main{max-width:1060px;margin:auto}h1,h2,h3,p{margin:0}main{padding:1rem}
-section,article{background:white;border:1px solid #d6e0ed;border-radius:14px;padding:1rem;margin:0 0 1rem}
-small,.muted{color:#53677f}header small{color:#e0eaf7}
-form{margin-top:1rem}fieldset{border:0;padding:0;margin:0 0 1rem;min-width:0}legend{font-weight:750;margin:0 0 .45rem}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
-label{display:block;font-weight:620}select,input,textarea,button{font:inherit}input,textarea,select{width:100%;margin-top:.25rem;padding:.55rem .65rem;background:#fff;border:1px solid #aebed0;border-radius:7px;color:inherit}
-textarea{min-height:5rem;resize:vertical}button{border:1px solid #8da1ba;color:#203954;background:#f3f7fc;border-radius:8px;padding:.5rem .75rem;cursor:pointer}
-button.primary{background:#1555a1;color:#fff;border-color:#1555a1}button[disabled]{opacity:.55;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #276cc2;outline-offset:3px}
-.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:end}.grow{flex:1;min-width:12rem}
-.report{padding:.75rem;border-radius:8px;background:#eef5ff;margin:.7rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.report:empty{display:none}.error{color:#a41425}#banner{min-height:1.4rem;margin-bottom:.5rem}article{overflow-wrap:anywhere}article p{margin:.35rem 0;white-space:pre-wrap}.badge{display:inline-block;background:#e6effc;border-radius:999px;padding:.12rem .5rem;font-size:.86rem}
-.accountButton{display:inline-block;margin-top:.7rem;padding:.55rem .8rem;border-radius:8px;color:white;background:#1555a1;text-decoration:none}.journal-form{margin-top:.7rem;padding:.6rem;background:#eef5ff;border-radius:8px}.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.5rem}.checks label{padding:.45rem .6rem;border:1px solid #d6e0ed;border-radius:7px}.checks input{width:auto;margin:0 .45rem 0 0}.inline-authority{margin-top:.7rem;padding:.65rem;background:#eef5ff;border-radius:8px}
-[hidden]{display:none!important}@media(max-width:620px){.grid{grid-template-columns:1fr}}
-</style></head>
-<body><header><div><h1>Поручения курьера</h1><small id="who">Рабочий кабинет · вход через Google</small><a id="exitAccount" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden style="color:#fff;margin-left:.75rem">Выйти</a></div></header>
+<title>Кабинет помощника · LEVEL</title>
+<link rel="stylesheet" href="/cabinet.css">
+</head>
+<body><header class="topbar"><div class="topbar-inner"><div class="topbar-titles"><h1>Кабинет помощника</h1><small id="who">Рабочий кабинет · вход через Google</small></div><a id="exitAccount" class="exit" href="https://courier.kutorjevsky.ru/" target="_top" rel="noreferrer" hidden>Выйти</a></div></header>
 <main><p id="banner" role="status" aria-live="polite"></p>
-<section id="signIn"><h2>Вход в рабочий кабинет</h2><p>Выберите рабочий аккаунт Google, которому предоставлен доступ.</p><div class="row"><button id="submitLogin" type="button" class="primary" disabled>Войти через Google</button></div><p id="loginStatus" role="status" aria-live="polite"></p></section>
+<section id="signIn" class="signin-card"><p class="brand">LEVEL</p><h2>Кабинет помощника</h2><p class="subtitle">Выберите рабочий аккаунт Google, которому предоставлен доступ.</p><button id="submitLogin" type="button" class="primary" disabled>Войти через Google</button><p id="loginStatus" role="status" aria-live="polite"></p></section>
 <section id="editor" hidden><div class="row"><h2 class="grow" id="heading">Новое поручение</h2><button id="new" class="primary" type="button" aria-controls="taskForm" aria-expanded="false" hidden>Создать задание</button></div>
 <form id="taskForm" hidden>
 <fieldset><legend>1. Куда направить поручение</legend><label>Тип задания<select id="type" required></select></label></fieldset>
@@ -147,10 +131,10 @@ a.append(el('p',[types[t.type],t.agency,t.caseRef,t.contract?'договор '+t
 if(t.action)a.append(el('p',String(t.action).split(',').map(k=>act[k]||k).join(' • ')));if(t.address)a.append(el('p',t.address));if(t.details)a.append(el('p',t.details));if(t.authorityCheck)a.append(el('small',t.authorityCheck));
 const r=el('div','');r.className='row';for(const [label,fn] of (role==='courier'?(t.status==='done'?[]:[['Исполнено',()=>change(t,'done')]]):[['Изменить',()=>edit(t)],...(t.status!=='done'?[['Исполнено',()=>change(t,'done')]]:[]),...(t.status!=='obsolete'?[['Неактуально',()=>change(t,'obsolete')]]:[])])){
 const b=el('button',label);b.type='button';b.addEventListener('click',fn);r.append(b);}if(t.type==='court'&&role==='admin'){const b=el('button',t.authorityId?'Уточнить доверенность':'Добавить доверенность');b.type='button';b.addEventListener('click',()=>authorityForm(a,t,b));r.append(b);}
-if(t.courier&&role==='admin')a.append(el('p','Курьер: '+t.courier));
+if(t.courier&&role==='admin')a.append(el('p','Помощник: '+t.courier));
 if(t.courierComment)a.append(el('p','Результат: '+t.courierComment));
 if(['admin','courier'].includes(role)){const b=el('button','Записать результат');b.type='button';b.onclick=()=>journalForm(a,t,b,'result');r.append(b);}
-if(role==='admin'){const b=el('button',t.courier?'Изменить исполнителя':'Назначить курьера');b.type='button';b.onclick=()=>journalForm(a,t,b,'assign');r.append(b);}
+if(role==='admin'){const b=el('button',t.courier?'Изменить исполнителя':'Назначить помощника');b.type='button';b.onclick=()=>journalForm(a,t,b,'assign');r.append(b);}
 a.append(r);root.append(a);}
 if(!root.children.length)root.append(el('p','В выбранном представлении нет поручений.'));}
 function authorityForm(parent,t,button){
@@ -173,16 +157,16 @@ const form=el('form','');form.className='journal-form';
 button.hidden=true;parent.append(form);let field;
 if(kind==='result'){const l=el('label','Результат поручения');field=el('textarea','');field.maxLength=2000;field.value=t.courierComment||'';l.append(field);form.append(l);}
 else {try{knownCouriers=await rpc('getCouriers');}catch(error){setBanner(err(error),true);form.remove();button.hidden=false;return;}
-const l=el('label','Курьер по рабочему email');field=el('select','');
+const l=el('label','Помощник по рабочему email');field=el('select','');
 for(const [v,x] of [['','Не назначен'],...knownCouriers.map(m=>[m,m])]){const opt=el('option',x);opt.value=v;field.append(opt);}
 field.value=knownCouriers.includes(t.courier)?t.courier:'';l.append(field);form.append(l);
-if(!knownCouriers.length)form.append(el('p','В списке доступа пока нет пользователей с ролью курьера.'));}
+if(!knownCouriers.length)form.append(el('p','В списке доступа пока нет пользователей с ролью помощника.'));}
 const row=el('div','');row.className='row';const yes=el('button','Сохранить'),no=el('button','Отмена');yes.type='submit';no.type='button';row.append(yes,no);form.append(row);no.onclick=()=>{form.remove();button.hidden=false;};
 form.onsubmit=async e=>{e.preventDefault();yes.disabled=true;const patch=kind==='result'?{workResult:field.value}:{assignCourier:field.value};
 try{await rpc('saveTask',{id:t.id,version:t.version,...patch});if(await load())setBanner(kind==='result'?'Результат сохранён.':'Исполнитель сохранён.');}
 catch(error){setBanner(err(error),true);}finally{yes.disabled=false;}};
 field.focus();}
-async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Курьер'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('taskArea').hidden=false;render();return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
+async function load(initial=false){try{const d=await rpc('listTasks');tasks=d.tasks;role=d.role;$('who').textContent=d.email+' · '+({admin:'Администратор',rep:'Представитель / помощник',courier:'Помощник'})[role];$('signIn').hidden=true;$('new').hidden=$('editor').hidden=!['admin','rep'].includes(role);if($('editor').hidden)reset();$('taskArea').hidden=false;render();return true;}catch(e){if(initial){$('who').textContent='Вход не подтверждён';$('signIn').hidden=false;}$('new').hidden=$('editor').hidden=true;reset();$('taskArea').hidden=true;$('tasks').replaceChildren();setBanner(err(e),true);return false;}}
 async function change(t,status){if(!t.type){setBanner('Для старой записи сначала заполните тип и реквизиты.',true);return}if(saving)return;saving=true;buttons();try{await rpc('saveTask',{id:t.id,version:t.version,status});if(await load())setBanner('Статус сохранён: '+st[status]);}catch(e){setBanner(err(e),true)}finally{saving=false;buttons()}}
 $('taskForm').addEventListener('submit',async e=>{e.preventDefault();if($('save').disabled)return;
 const selected=selectedActions();if(!selected.length){setBanner('Выберите хотя бы одно действие.',true);$('actions').querySelector('input')?.focus();return;}const payload={actions:selected};for(const id of manual)payload[id]=$(id).value;if(!$('external').hidden)payload.organId=$('organ').value;if(current){payload.id=current.id;payload.version=current.version;}
